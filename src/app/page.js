@@ -175,7 +175,7 @@ export default function Home() {
     amountNumTop: "4", amountNumLeft: "15"
   });
 
-  const [dbSource, setDbSource] = useState("sheets");
+  const [dbSource, setDbSource] = useState("neon");
   const [isMigrating, setIsMigrating] = useState(false);
 
   // Payment & Receipt Module State
@@ -3335,7 +3335,7 @@ export default function Home() {
                 </div>
                 <p style={{ margin: 0, fontSize: "0.85rem", color: "#64748b", maxWidth: "600px" }}>
                   {dbSource === 'neon' 
-                    ? 'તમારો બધો ડેટા અને સેટિંગ્સ Neon Cloud Database માં સુરક્ષિત છે. Google Sheets માં બેકઅપ પણ ચાલુ છે.' 
+                    ? 'તમારો બધો ડેટા અને સેટિંગ્સ Neon Cloud Database માં હાઈ-સ્પીડથી સુરક્ષિત છે.' 
                     : 'જ્યારે Neon DATABASE_URL સેટ થશે ત્યારે ડેટાબેઝ આપોઆપ Neon પર સ્વિચ થઈ જશે. નીચેના બટનથી ગૂગલ શીટનો તમામ જૂનો ડેટા Neon માં લાવી શકાય છે.'}
                 </p>
               </div>
