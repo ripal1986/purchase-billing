@@ -910,6 +910,7 @@ export default function Home() {
   // HELPER SUBMIT
   const handleHelperSubmit = async (e) => {
     e.preventDefault();
+    if (isProcessing) return;
     const isAPMC = formData.purchaseType === "APMC";
     setIsProcessing(true);
 
@@ -999,9 +1000,33 @@ export default function Home() {
     }
   };
 
+  const handleDeletePurchase = async (entry) => {
+    if (!entry?.id) {
+      alert("આ એન્ટ્રીનું ID મળ્યું નથી (કૃપા કરીને પેજ રિફ્રેશ કરો).");
+      return;
+    }
+    if (!window.confirm(`શું તમે વાઉચર નં. #${entry.voucherId || ''} (${entry.farmerName || ''}) વાળી એન્ટ્રી કાયમ માટે ડીલીટ કરવા માંગો છો?`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/sheets?id=${entry.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        setRecentEntries(prev => prev.filter(item => item.id !== entry.id));
+        setExpandedEntryIdx(null);
+        if (editingEntry?.id === entry.id) setEditingEntry(null);
+      } else {
+        alert("ડીલીટ કરવામાં ભૂલ: " + (data.error || ""));
+      }
+    } catch (err) {
+      alert("નેટવર્ક એરર!");
+    }
+  };
+
   // ADMIN APPROVE SUBMIT
   const handleAdminApprove = async (e) => {
     e.preventDefault();
+    if (isProcessing) return;
     setIsProcessing(true);
 
     try {
@@ -1904,23 +1929,30 @@ export default function Home() {
                         <span>ચેક: <strong>₹{entry.chequeAmount || 0}</strong></span>
                       </div>
                       
-                      {entry.status === "Completed" && (
-                        <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem", justifyContent: "flex-end" }}>
-                          {role === "admin" && (
-                            <button onClick={(e) => { e.stopPropagation(); openApprovalModal(entry); }} className="btn btn-outline" style={{ padding: "0.5rem" }} title="Edit Entry">
-                              <Edit size={16} /> એડિટ 
-                            </button>
-                          )}
-                          <button onClick={(e) => { e.stopPropagation(); setLastSavedData(entry); setShowInvoiceModal(true); }} className="btn btn-primary" style={{ padding: "0.5rem" }} title="Print Voucher">
-                            <Printer size={16} /> પહોંચ
+                      <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem", justifyContent: "flex-end", flexWrap: "wrap" }}>
+                        {role === "admin" && (
+                          <button onClick={(e) => { e.stopPropagation(); handleDeletePurchase(entry); }} className="btn btn-outline" style={{ padding: "0.5rem", borderColor: "#dc2626", color: "#dc2626" }} title="ડીલીટ કરો">
+                            <Trash2 size={16} /> ડીલીટ
                           </button>
-                          {(parseFloat(entry.chequeAmount) > 0) && (
-                            <button onClick={(e) => { e.stopPropagation(); setLastSavedData(entry); setShowChequeModal(true); }} className="btn btn-outline" style={{ padding: "0.5rem", borderColor: "var(--primary)", color: "var(--primary)" }} title="Print Cheque">
-                              <CreditCard size={16} /> ચેક 
+                        )}
+                        {entry.status === "Completed" && (
+                          <>
+                            {role === "admin" && (
+                              <button onClick={(e) => { e.stopPropagation(); openApprovalModal(entry); }} className="btn btn-outline" style={{ padding: "0.5rem" }} title="Edit Entry">
+                                <Edit size={16} /> એડિટ 
+                              </button>
+                            )}
+                            <button onClick={(e) => { e.stopPropagation(); setLastSavedData(entry); setShowInvoiceModal(true); }} className="btn btn-primary" style={{ padding: "0.5rem" }} title="Print Voucher">
+                              <Printer size={16} /> પહોંચ
                             </button>
-                          )}
-                        </div>
-                      )}
+                            {(parseFloat(entry.chequeAmount) > 0) && (
+                              <button onClick={(e) => { e.stopPropagation(); setLastSavedData(entry); setShowChequeModal(true); }} className="btn btn-outline" style={{ padding: "0.5rem", borderColor: "var(--primary)", color: "var(--primary)" }} title="Print Cheque">
+                                <CreditCard size={16} /> ચેક 
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

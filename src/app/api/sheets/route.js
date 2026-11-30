@@ -132,3 +132,28 @@ export async function POST(req) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
+
+export async function DELETE(req) {
+  try {
+    const url = new URL(req.url);
+    const id = url.searchParams.get('id');
+    const parsedId = parseInt(id, 10);
+
+    if (!id || isNaN(parsedId) || parsedId <= 0) {
+      return NextResponse.json({ success: false, error: 'Valid entry ID is required' }, { status: 400 });
+    }
+
+    const sql = getDb();
+    if (!sql) {
+      return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+    }
+
+    await initDb();
+    await sql`DELETE FROM purchases WHERE id = ${parsedId}`;
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Delete Purchase Error:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
