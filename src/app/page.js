@@ -509,7 +509,6 @@ export default function Home() {
       if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         await navigator.share({
           files: [pdfFile],
-          title: safeName,
           text: messageText,
         });
       } else {
@@ -3814,19 +3813,19 @@ export default function Home() {
                   {/* Summary rows */}
                   <tr style={{ height: "18pt" }}>
                     <td colSpan="4" rowSpan={lastSavedData.purchaseType === 'Direct' ? 3 : 5} style={{ border: "1px solid #000", borderRight: "none", verticalAlign: "top", padding: "0px", position: "relative" }}>
-                      <div style={{ height: "18pt", display: "flex", alignItems: "center", borderBottom: "1px solid #000", padding: "0 2px", fontSize: "9pt", fontWeight: "bold", boxSizing: "border-box" }}>
-                        રોકડ: ₹{lastSavedData.cashAmount || 0} &nbsp;&nbsp;|&nbsp;&nbsp; ચેક: ₹{lastSavedData.chequeAmount || 0}
+                      <div style={{ height: "18pt", display: "flex", alignItems: "center", borderBottom: "1px solid #000", padding: "0 2px", fontSize: "9pt", fontWeight: "bold", boxSizing: "border-box", position: "relative", zIndex: 2, backgroundColor: "#fff" }}>
+                        રોકડ: ₹{Math.floor(Number(lastSavedData.cashAmount) || 0)} &nbsp;|&nbsp; ચેક: ₹{Math.floor(Number(lastSavedData.chequeAmount) || 0)}
                       </div>
-                      <div style={{ height: "18pt", display: "flex", alignItems: "center", borderBottom: "1px solid #000", padding: "0 2px", fontWeight: "bold", boxSizing: "border-box" }}>
+                      <div style={{ height: "18pt", display: "flex", alignItems: "center", borderBottom: "1px solid #000", padding: "0 2px", fontWeight: "bold", boxSizing: "border-box", position: "relative", zIndex: 2 }}>
                         GSTIN,
                       </div>
                       
-                      <div style={{ padding: "0 2px", position: "absolute", bottom: "10px", left: "2px", fontWeight: "bold" }}>વેચનારની સહી...</div>
-                      <hr style={{ borderTop: "1px solid #000", margin: "0", position: "absolute", bottom: "8px", left: "2px", width: "70%" }} />
-                      {/* Logo positioned absolute, to the right side of this cell */}
+                      <div style={{ padding: "0 2px", position: "absolute", bottom: "10px", left: "2px", fontWeight: "bold", zIndex: 2 }}>વેચનારની સહી...</div>
+                      <hr style={{ borderTop: "1px solid #000", margin: "0", position: "absolute", bottom: "8px", left: "2px", width: "65%", zIndex: 2 }} />
+                      {/* Logo positioned lower so it never overlaps Cash/Cheque row */}
                       {lastSavedData.purchaseType !== 'Direct' && (
-                        <div style={{ position: "absolute", right: "5px", top: "50%", transform: "translateY(-50%)", zIndex: 10 }}>
-                          <img src="/apmc-logo.png" style={{ width: "2.2cm", height: "2.2cm", objectFit: "contain", backgroundColor: "#fff", display: "block" }} alt="APMC Logo" />
+                        <div style={{ position: "absolute", right: "6px", bottom: "3px", zIndex: 1 }}>
+                          <img src="/apmc-logo.png" style={{ width: "1.85cm", height: "1.85cm", objectFit: "contain", backgroundColor: "transparent", display: "block" }} alt="APMC Logo" />
                         </div>
                       )}
                     </td>
@@ -3909,11 +3908,11 @@ export default function Home() {
                 type="button"
                 disabled={isGeneratingPdf}
                 onClick={() => {
-                  const firmName = voucherSettings.firmName || "Darshan Seeds Industries";
-                  const dmy = lastSavedData.date ? lastSavedData.date.split('-').reverse().join('-') : '';
+                  const firmName = voucherSettings.firmName || "દર્શન સીડ્સ ઇન્ડસ્ટ્રીઝ";
+                  const dmy = lastSavedData.date ? lastSavedData.date.split('-').reverse().join('/') : '';
                   const amt = Math.floor(Number(lastSavedData.finalAmount) || 0).toLocaleString('en-IN');
                   const wt = Math.floor(Number(lastSavedData.finalWeight) || 0);
-                  const msg = `Dear ${lastSavedData.farmerName},\nYour Purchase Bill #${lastSavedData.voucherId} on Date ${dmy} has been generated of Rs.${amt}.00 (Weight: ${wt} kg).\nThanks, ${firmName}`;
+                  const msg = `શ્રી ${lastSavedData.farmerName},\nતમારું મગફળી ખરીદી બિલ નં. #${lastSavedData.voucherId} (તારીખ: ${dmy}) કુલ રકમ ₹${amt} (વજન: ${wt} kg) તૈયાર થયું છે.\nઆભાર, ${firmName}`;
                   const fname = `Bill_${lastSavedData.voucherId || '0'}_${(lastSavedData.farmerName || 'Farmer').trim()}.pdf`;
                   shareElementAsPdfWhatsApp(".print-direct-container, .print-apmc-container", fname, msg, lastSavedData.mobileNumber);
                 }}
@@ -4187,10 +4186,10 @@ export default function Home() {
                 type="button"
                 disabled={isGeneratingPdf}
                 onClick={() => {
-                  const firmName = voucherSettings.firmName || "Darshan Seeds Industries";
-                  const dmy = selectedPaymentReceipt.date ? selectedPaymentReceipt.date.split('-').reverse().join('-') : '';
+                  const firmName = voucherSettings.firmName || "દર્શન સીડ્સ ઇન્ડસ્ટ્રીઝ";
+                  const dmy = selectedPaymentReceipt.date ? selectedPaymentReceipt.date.split('-').reverse().join('/') : '';
                   const amt = Number(selectedPaymentReceipt.amount || 0).toLocaleString('en-IN');
-                  const msg = `Dear ${selectedPaymentReceipt.partyName},\nYour ${selectedPaymentReceipt.paymentType === 'Payment' ? 'Payment Voucher' : 'Receipt'} #${selectedPaymentReceipt.receiptNo} on Date ${dmy} has been generated of Rs.${amt}.00 (${selectedPaymentReceipt.paymentMode}).\nThanks, ${firmName}`;
+                  const msg = `શ્રી ${selectedPaymentReceipt.partyName},\nતમારી ${selectedPaymentReceipt.paymentType === 'Payment' ? 'ચુકવણી પાવતી' : 'આવક રસીદ'} નં. #${selectedPaymentReceipt.receiptNo} (તારીખ: ${dmy}) રકમ ₹${amt} (${selectedPaymentReceipt.paymentMode}) તૈયાર થઈ છે.\nઆભાર, ${firmName}`;
                   const fname = `Receipt_${selectedPaymentReceipt.receiptNo || '0'}_${(selectedPaymentReceipt.partyName || 'Party').trim()}.pdf`;
                   shareElementAsPdfWhatsApp("#payment-receipt-print-area", fname, msg, selectedPaymentReceipt.mobileNumber);
                 }}
