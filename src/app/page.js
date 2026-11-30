@@ -102,6 +102,10 @@ export default function Home() {
     const today = new Date();
     return today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
   });
+  const [reportEndDate, setReportEndDate] = useState(() => {
+    const today = new Date();
+    return today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  });
   const [reportTypeFilter, setReportTypeFilter] = useState("all"); // "all", "APMC", "Direct"
   const [reportPaymentFilter, setReportPaymentFilter] = useState("all"); // "all", "cash", "cheque", "baki"
   const [reportViewMode, setReportViewMode] = useState("both"); // "both", "purchase", "payment"
@@ -2161,11 +2165,22 @@ export default function Home() {
       {activeTab === "report" && (() => {
         const primaryBankName = voucherSettings.bankName || "ICICI Bank";
 
-        // Filter entries for the selected day in Report tab
+        const formatYMDtoDMY = (ymd) => ymd ? ymd.split('-').reverse().join('/') : '';
+        const reportDateLabel = (!reportDate && !reportEndDate)
+          ? 'બધા દિવસો'
+          : (reportDate && reportEndDate)
+            ? (reportDate === reportEndDate ? formatYMDtoDMY(reportDate) : `${formatYMDtoDMY(reportDate)} થી ${formatYMDtoDMY(reportEndDate)}`)
+            : reportDate
+              ? `${formatYMDtoDMY(reportDate)} થી`
+              : `${formatYMDtoDMY(reportEndDate)} સુધી`;
+
+        // Filter entries for the selected date / range in Report tab
         const reportDayEntries = recentEntries.filter(entry => {
-          if (reportDate) {
+          if (reportDate || reportEndDate) {
             const entryNorm = normalizeToYMD(entry.date, entry.sheetName);
-            if (entryNorm !== reportDate) return false;
+            if (!entryNorm) return false;
+            if (reportDate && entryNorm < reportDate) return false;
+            if (reportEndDate && entryNorm > reportEndDate) return false;
           }
           if (reportTypeFilter !== "all") {
             const type = entry.purchaseType || entry.sheetName;
@@ -2327,7 +2342,7 @@ export default function Home() {
         };
 
         const handleShareReportWhatsApp = () => {
-          const dmy = reportDate ? reportDate.split('-').reverse().join('/') : 'બધા દિવસો';
+          const dmy = reportDateLabel;
           let text = `🌾 *${voucherSettings.firmName || "દર્શન સીડ્સ"} - દૈનિક રોજમેળ* 🌾\n`;
           text += `📅 *તારીખ:* ${dmy}\n`;
           text += `--------------------------------\n`;
@@ -2404,14 +2419,38 @@ export default function Home() {
                     type="date"
                     className="form-input filter-date"
                     value={reportDate}
-                    onChange={(e) => setReportDate(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setReportDate(val);
+                      if (val && reportEndDate && val > reportEndDate) {
+                        setReportEndDate(val);
+                      }
+                    }}
+                    title="શરૂઆતની તારીખ (From)"
+                    style={{ padding: "0.35rem 0.5rem", fontSize: "0.88rem", width: "auto" }}
+                  />
+                  <span style={{ fontSize: "0.82rem", fontWeight: "600", color: "var(--text-muted)" }}>થી</span>
+                  <input
+                    type="date"
+                    className="form-input filter-date"
+                    value={reportEndDate}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setReportEndDate(val);
+                      if (val && reportDate && val < reportDate) {
+                        setReportDate(val);
+                      }
+                    }}
+                    title="અંતિમ તારીખ (To)"
                     style={{ padding: "0.35rem 0.5rem", fontSize: "0.88rem", width: "auto" }}
                   />
                   <button
                     type="button"
                     onClick={() => {
                       const today = new Date();
-                      setReportDate(today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0'));
+                      const todayStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+                      setReportDate(todayStr);
+                      setReportEndDate(todayStr);
                     }}
                     className="btn btn-outline"
                     style={{ padding: "0.35rem 0.6rem", fontSize: "0.8rem" }}
@@ -2423,7 +2462,9 @@ export default function Home() {
                     onClick={() => {
                       const yest = new Date();
                       yest.setDate(yest.getDate() - 1);
-                      setReportDate(yest.getFullYear() + '-' + String(yest.getMonth() + 1).padStart(2, '0') + '-' + String(yest.getDate()).padStart(2, '0'));
+                      const yestStr = yest.getFullYear() + '-' + String(yest.getMonth() + 1).padStart(2, '0') + '-' + String(yest.getDate()).padStart(2, '0');
+                      setReportDate(yestStr);
+                      setReportEndDate(yestStr);
                     }}
                     className="btn btn-outline"
                     style={{ padding: "0.35rem 0.6rem", fontSize: "0.8rem" }}
@@ -2432,7 +2473,10 @@ export default function Home() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setReportDate("")}
+                    onClick={() => {
+                      setReportDate("");
+                      setReportEndDate("");
+                    }}
                     className="btn btn-outline"
                     style={{ padding: "0.35rem 0.6rem", fontSize: "0.8rem" }}
                   >
@@ -2483,7 +2527,7 @@ export default function Home() {
               {/* CHOPDO HEADER */}
               <div className="chopdo-header" style={{ background: "linear-gradient(to bottom, #fef9c3, #fef3c7)", borderBottom: "2px solid #1e293b", justifyContent: "center", textAlign: "center", flexDirection: "column", gap: "2px", padding: "0.6rem 1rem" }}>
                 <div style={{ fontSize: "1.02rem", fontWeight: "800", color: "#0f172a" }}>
-                  ॥ શ્રી ગણેશાય નમઃ ॥ &nbsp; 🌾 {voucherSettings.firmName || "દર્શન સીડ્સ ઇન્ડસ્ટ્રીઝ"} &nbsp; — &nbsp; તારીખ: {reportDate ? reportDate.split('-').reverse().join('/') : 'બધા દિવસો'} &nbsp; (કુલ બિલ: {reportDayEntries.length})
+                  ॥ શ્રી ગણેશાય નમઃ ॥ &nbsp; 🌾 {voucherSettings.firmName || "દર્શન સીડ્સ ઇન્ડસ્ટ્રીઝ"} &nbsp; — &nbsp; તારીખ: {reportDateLabel} &nbsp; (કુલ બિલ: {reportDayEntries.length})
                 </div>
               </div>
 
@@ -2494,7 +2538,9 @@ export default function Home() {
                     type="button"
                     onClick={() => {
                       const today = new Date();
-                      setReportDate(today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0'));
+                      const todayStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+                      setReportDate(todayStr);
+                      setReportEndDate(todayStr);
                     }}
                     className="btn btn-primary"
                     style={{ marginTop: "0.5rem" }}
