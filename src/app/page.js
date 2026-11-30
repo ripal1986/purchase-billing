@@ -386,12 +386,106 @@ export default function Home() {
         import("html2canvas"),
         import("jspdf"),
       ]);
+
+      // Convert modern CSS colors (lab/oklch/oklab) to standard hex/rgb for html2canvas compatibility
+      const tmpCanvas = document.createElement("canvas");
+      tmpCanvas.width = 1;
+      tmpCanvas.height = 1;
+      const tmpCtx = tmpCanvas.getContext("2d");
+      const toSafeColor = (val) => {
+        if (!val || typeof val !== "string") return val;
+        if (!val.includes("lab(") && !val.includes("oklch(") && !val.includes("oklab(") && !val.includes("color(")) {
+          return val;
+        }
+        try {
+          tmpCtx.fillStyle = "#000000";
+          tmpCtx.fillStyle = val;
+          return tmpCtx.fillStyle;
+        } catch {
+          return "#000000";
+        }
+      };
+
+      // Snapshot computed styles from original DOM before cloning
+      const origNodes = [targetEl, ...targetEl.querySelectorAll("*")];
+      const styleSnapshots = origNodes.map((node) => {
+        const cs = window.getComputedStyle(node);
+        return {
+          display: cs.display,
+          position: cs.position,
+          flexDirection: cs.flexDirection,
+          justifyContent: cs.justifyContent,
+          alignItems: cs.alignItems,
+          gridTemplateColumns: cs.gridTemplateColumns,
+          gap: cs.gap,
+          width: node.tagName === "TABLE" || node === targetEl ? cs.width : "",
+          paddingTop: cs.paddingTop,
+          paddingRight: cs.paddingRight,
+          paddingBottom: cs.paddingBottom,
+          paddingLeft: cs.paddingLeft,
+          marginTop: cs.marginTop,
+          marginRight: cs.marginRight,
+          marginBottom: cs.marginBottom,
+          marginLeft: cs.marginLeft,
+          borderTopWidth: cs.borderTopWidth,
+          borderTopStyle: cs.borderTopStyle,
+          borderTopColor: toSafeColor(cs.borderTopColor),
+          borderRightWidth: cs.borderRightWidth,
+          borderRightStyle: cs.borderRightStyle,
+          borderRightColor: toSafeColor(cs.borderRightColor),
+          borderBottomWidth: cs.borderBottomWidth,
+          borderBottomStyle: cs.borderBottomStyle,
+          borderBottomColor: toSafeColor(cs.borderBottomColor),
+          borderLeftWidth: cs.borderLeftWidth,
+          borderLeftStyle: cs.borderLeftStyle,
+          borderLeftColor: toSafeColor(cs.borderLeftColor),
+          borderRadius: cs.borderRadius,
+          borderCollapse: cs.borderCollapse,
+          fontFamily: cs.fontFamily,
+          fontSize: cs.fontSize,
+          fontWeight: cs.fontWeight,
+          lineHeight: cs.lineHeight,
+          letterSpacing: cs.letterSpacing,
+          textAlign: cs.textAlign,
+          textTransform: cs.textTransform,
+          verticalAlign: cs.verticalAlign,
+          color: toSafeColor(cs.color),
+          backgroundColor: toSafeColor(cs.backgroundColor),
+          boxSizing: cs.boxSizing,
+          height: cs.height,
+        };
+      });
+
+      const markerAttr = "data-pdf-capture-root";
+      targetEl.setAttribute(markerAttr, "true");
+
       const canvas = await html2canvas(targetEl, {
         scale: 2,
         backgroundColor: "#ffffff",
         useCORS: true,
         logging: false,
+        onclone: (clonedDoc) => {
+          // Remove Tailwind v4 stylesheets containing lab()/oklch() so html2canvas doesn't crash
+          clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach((s) => s.remove());
+          const clonedRoot = clonedDoc.querySelector(`[${markerAttr}="true"]`);
+          if (!clonedRoot) return;
+          const clonedNodes = [clonedRoot, ...clonedRoot.querySelectorAll("*")];
+          clonedNodes.forEach((cn, idx) => {
+            const snap = styleSnapshots[idx];
+            if (!snap || !cn.style) return;
+            Object.entries(snap).forEach(([k, v]) => {
+              if (v !== "" && v !== undefined && v !== null) {
+                cn.style[k] = v;
+              }
+            });
+          });
+          clonedRoot.style.boxShadow = "none";
+          clonedRoot.style.backgroundColor = "#ffffff";
+        },
       });
+
+      targetEl.removeAttribute(markerAttr);
+
       const imgData = canvas.toDataURL("image/png");
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a5" });
       const pageW = pdf.internal.pageSize.getWidth();
@@ -429,6 +523,7 @@ export default function Home() {
         window.location.href = waUrl;
       }
     } catch (err) {
+      targetEl.removeAttribute("data-pdf-capture-root");
       if (err?.name !== "AbortError") {
         console.error("PDF Share error:", err);
         alert("PDF શેર કરવામાં એરર: " + (err.message || "કૃપા કરીને ફરી પ્રયાસ કરો."));
@@ -3810,40 +3905,6 @@ export default function Home() {
   );
 })())}<div className="hide-on-print" style={{ maxWidth: "440px", margin: "0 auto", marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem", borderTop: "2px dashed #cbd5e1", paddingTop: "0.8rem" }}>
               <div style={{ display: "flex", gap: "1rem" }}>
-                
-              <button type="button" onClick={() => {
-                const firmName = voucherSettings.firmName || "DARSHAN SEEDS INDUSTRIES";
-                let itemsText = "";
-                try {
-                  let parsed = [];
-                  if (lastSavedData.itemsJSON) parsed = JSON.parse(lastSavedData.itemsJSON);
-                  else if (lastSavedData.items) parsed = lastSavedData.items;
-                  if (parsed && parsed.length > 0) {
-                    itemsText = "વજન(kg) | ભાવ(₹) | રકમ(₹)\n";
-                    itemsText += parsed.map((it, i) => {
-                      const deduction = Number(it.deductionGrams) || 0;
-                      const rawWt = Number(it.netWeight) || 0;
-                      const w = rawWt - ((rawWt / 35.0) * (deduction / 1000));
-                      const amt = Math.round((Math.floor(w) / 20.0) * Number(it.purchaseRate));
-                      return `${Math.floor(w)} | ${it.purchaseRate} | ${Math.floor(amt)}`;
-                    }).join('\n');
-                  } else {
-                    itemsText = `વજન: ${Math.floor(Number(lastSavedData.finalWeight))} kg\nભાવ: ₹${lastSavedData.purchaseRate}`;
-                  }
-                } catch(e) {}
-                const waText = `*${firmName}*\n\nવાઉચર નં: ${lastSavedData.voucherId}\nખેડૂતનું નામ: ${lastSavedData.farmerName}${lastSavedData.villageName ? ' - ' + lastSavedData.villageName : ''}\n\n${itemsText}\n------------------\n*કુલ રકમ: ₹${Math.floor(Number(lastSavedData.finalAmount)).toLocaleString('en-IN')}*\n` 
-                + (lastSavedData.cashAmount ? `રોકડ: ₹${Math.floor(Number(lastSavedData.cashAmount))}\n` : "") 
-                + (lastSavedData.chequeAmount ? `ચેક: ₹${Math.floor(Number(lastSavedData.chequeAmount))}\n` : "")
-                + (lastSavedData.chequeNumber ? `ચેક નં: ${lastSavedData.chequeNumber} ${lastSavedData.bankName ? '(' + lastSavedData.bankName + ')' : ''}${lastSavedData.chequeDate ? ' [તારીખ: ' + lastSavedData.chequeDate.split('-').reverse().join('/') + ']' : ''}\n` : "");
-                
-                const cleanPhone = lastSavedData.mobileNumber ? lastSavedData.mobileNumber.replace(/\D/g, '') : '';
-                const waUrl = cleanPhone && cleanPhone.length >= 10 
-                  ? `whatsapp://send?phone=91${cleanPhone.slice(-10)}&text=${encodeURIComponent(waText)}` 
-                  : `whatsapp://send?text=${encodeURIComponent(waText)}`;
-                
-                // Use window.location.href to trigger the intent without opening a blank tab
-                window.location.href = waUrl;
-              }} className="btn" style={{ flex: 1, background: "#25D366", color: "white" }}><Share2 size={18} /> WhatsApp</button>
               <button
                 type="button"
                 disabled={isGeneratingPdf}
@@ -3857,9 +3918,9 @@ export default function Home() {
                   shareElementAsPdfWhatsApp(".print-direct-container, .print-apmc-container", fname, msg, lastSavedData.mobileNumber);
                 }}
                 className="btn"
-                style={{ flex: 1, background: "#059669", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.35rem" }}
+                style={{ flex: 1, background: "#25D366", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
               >
-                <Download size={16} /> {isGeneratingPdf ? "PDF..." : "PDF + WhatsApp"}
+                <Share2 size={18} /> {isGeneratingPdf ? "PDF બની રહી છે..." : "WhatsApp (PDF)"}
               </button>
               <button type="button" onClick={() => window.print()} className="btn btn-primary" style={{ flex: 1 }}><Printer size={18} /> પ્રિન્ટ (A5)</button>
               </div>
@@ -4124,15 +4185,6 @@ export default function Home() {
 
               <button
                 type="button"
-                onClick={() => handleSharePaymentWhatsApp(selectedPaymentReceipt)}
-                className="btn"
-                style={{ flex: 1, padding: "0.65rem", background: "#25D366", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
-              >
-                <Share2 size={16} /> WhatsApp
-              </button>
-
-              <button
-                type="button"
                 disabled={isGeneratingPdf}
                 onClick={() => {
                   const firmName = voucherSettings.firmName || "Darshan Seeds Industries";
@@ -4143,9 +4195,9 @@ export default function Home() {
                   shareElementAsPdfWhatsApp("#payment-receipt-print-area", fname, msg, selectedPaymentReceipt.mobileNumber);
                 }}
                 className="btn"
-                style={{ flex: 1, padding: "0.65rem", background: "#059669", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
+                style={{ flex: 1, padding: "0.65rem", background: "#25D366", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
               >
-                <Download size={15} /> {isGeneratingPdf ? "PDF..." : "PDF + WhatsApp"}
+                <Share2 size={16} /> {isGeneratingPdf ? "PDF..." : "WhatsApp (PDF)"}
               </button>
 
               <button
