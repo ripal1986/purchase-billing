@@ -202,9 +202,12 @@ export default function Home() {
   const [paymentForm, setPaymentForm] = useState(initialPaymentForm);
   const [paymentsList, setPaymentsList] = useState([]);
   const [isLoadingPayments, setIsLoadingPayments] = useState(false);
-  const [paymentSubTab, setPaymentSubTab] = useState("entry"); // "entry" | "history" | "baki"
+  const [paymentSubTab, setPaymentSubTab] = useState("entry"); // "entry" | "history" | "baki" | "cheques"
   const [paymentFilterType, setPaymentFilterType] = useState("all"); // "all" | "Payment" | "Receipt"
   const [paymentFilterDate, setPaymentFilterDate] = useState("");
+  const [chequeFilterPreset, setChequeFilterPreset] = useState("future"); // "future" | "today" | "all" | "range"
+  const [chequeStartDate, setChequeStartDate] = useState("");
+  const [chequeEndDate, setChequeEndDate] = useState("");
   const [showPaymentReceiptModal, setShowPaymentReceiptModal] = useState(false);
   const [selectedPaymentReceipt, setSelectedPaymentReceipt] = useState(null);
   const [isSavingPayment, setIsSavingPayment] = useState(false);
@@ -2808,6 +2811,60 @@ export default function Home() {
         const totalPaymentsPaid = filteredPayments.filter(p => p.paymentType === 'Payment').reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
         const totalReceiptsReceived = filteredPayments.filter(p => p.paymentType === 'Receipt').reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
+        // Unified Cheque Register (from Purchase Bills + Payment Receipts)
+        const todayObj = new Date();
+        const todayYMD = todayObj.getFullYear() + '-' + String(todayObj.getMonth() + 1).padStart(2, '0') + '-' + String(todayObj.getDate()).padStart(2, '0');
+        const allChequesList = [
+          ...recentEntries
+            .filter(entry => (parseFloat(entry.chequeAmount) || 0) > 0)
+            .map(entry => ({
+              source: "ખરીદી બિલ",
+              refNo: `#${entry.voucherId}`,
+              partyName: entry.farmerName || "",
+              villageName: entry.villageName || "",
+              mobileNumber: entry.mobileNumber || "",
+              entryDate: normalizeToYMD(entry.date, entry.sheetName),
+              chequeDate: normalizeToYMD(entry.chequeDate || entry.date, entry.sheetName),
+              chequeNumber: entry.chequeNumber || "",
+              bankName: entry.bankName || voucherSettings.bankName || "ICICI Bank",
+              amount: parseFloat(entry.chequeAmount) || 0,
+              subType: entry.sheetName === 'APMC' ? 'APMC' : 'Direct'
+            })),
+          ...paymentsList
+            .filter(p => p.paymentMode === 'Cheque' && (parseFloat(p.amount) || 0) > 0)
+            .map(p => ({
+              source: p.paymentType === 'Receipt' ? "આવક પાવતી" : "ચુકવણી પાવતી",
+              refNo: `#${p.receiptNo}`,
+              partyName: p.partyName || "",
+              villageName: p.villageName || "",
+              mobileNumber: p.mobileNumber || "",
+              entryDate: p.date || "",
+              chequeDate: p.chequeDate || p.date || "",
+              chequeNumber: p.chequeNumber || "",
+              bankName: p.bankName || voucherSettings.bankName || "ICICI Bank",
+              amount: parseFloat(p.amount) || 0,
+              subType: p.paymentType === 'Receipt' ? 'આવક' : 'ચુકવણી'
+            }))
+        ];
+        const futureChequesCount = allChequesList.filter(c => c.chequeDate && c.chequeDate > todayYMD).length;
+        const filteredCheques = allChequesList
+          .filter(c => {
+            if (chequeFilterPreset === "future") return c.chequeDate && c.chequeDate > todayYMD;
+            if (chequeFilterPreset === "today") return c.chequeDate === todayYMD;
+            if (chequeFilterPreset === "range") {
+              if (!c.chequeDate) return false;
+              if (chequeStartDate && c.chequeDate < chequeStartDate) return false;
+              if (chequeEndDate && c.chequeDate > chequeEndDate) return false;
+              return true;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            if (chequeFilterPreset === "future") return (a.chequeDate || '').localeCompare(b.chequeDate || '');
+            return (b.chequeDate || '').localeCompare(a.chequeDate || '');
+          });
+        const totalFilteredChequesAmount = filteredCheques.reduce((s, c) => s + (c.amount || 0), 0);
+
         return (
           <div className="animate-fade-in" style={{ padding: 0 }}>
             {/* TOP HEADER & SUB-TABS */}
@@ -2857,6 +2914,15 @@ export default function Home() {
                     style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.85rem", fontSize: "0.88rem", borderColor: unpaidPurchases.length > 0 ? "var(--danger)" : "", color: unpaidPurchases.length > 0 && paymentSubTab !== "baki" ? "var(--danger)" : "" }}
                   >
                     <Clock size={16} /> બાકી ખેડૂતો ({unpaidPurchases.length})
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => { setPaymentSubTab("cheques"); fetchPayments(); }}
+                    className={`btn ${paymentSubTab === "cheques" ? "btn-primary" : "btn-outline"}`}
+                    style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.85rem", fontSize: "0.88rem", borderColor: futureChequesCount > 0 ? "#0369a1" : "", color: futureChequesCount > 0 && paymentSubTab !== "cheques" ? "#0369a1" : "" }}
+                  >
+                    🏦 ચેક રજીસ્ટર ({futureChequesCount})
                   </button>
                 </div>
               </div>
@@ -3338,6 +3404,126 @@ export default function Home() {
                                 >
                                   💳 ચૂકવો
                                 </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* SUBTAB 4: CHEQUE REGISTER (PDC / FUTURE & ALL CHEQUES BY CHEQUE DATE) */}
+            {paymentSubTab === "cheques" && (
+              <div>
+                <div className="glass-panel" style={{ padding: "0.75rem 1rem", borderRadius: "10px", marginBottom: "1rem", display: "flex", flexWrap: "wrap", gap: "0.6rem", alignItems: "center", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => { setChequeFilterPreset("future"); setChequeStartDate(""); setChequeEndDate(""); }}
+                      className={`btn ${chequeFilterPreset === "future" ? "btn-primary" : "btn-outline"}`}
+                      style={{ padding: "0.4rem 0.7rem", fontSize: "0.84rem" }}
+                    >
+                      📅 આગળના ચેક ({futureChequesCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setChequeFilterPreset("today"); setChequeStartDate(""); setChequeEndDate(""); }}
+                      className={`btn ${chequeFilterPreset === "today" ? "btn-primary" : "btn-outline"}`}
+                      style={{ padding: "0.4rem 0.7rem", fontSize: "0.84rem" }}
+                    >
+                      આજના ચેક
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setChequeFilterPreset("all"); setChequeStartDate(""); setChequeEndDate(""); }}
+                      className={`btn ${chequeFilterPreset === "all" ? "btn-primary" : "btn-outline"}`}
+                      style={{ padding: "0.4rem 0.7rem", fontSize: "0.84rem" }}
+                    >
+                      બધા ચેક ({allChequesList.length})
+                    </button>
+                  </div>
+
+                  <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "0.82rem", fontWeight: "700", color: "var(--text-muted)" }}>ચેક તારીખ:</span>
+                    <input
+                      type="date"
+                      className="form-input filter-date"
+                      value={chequeStartDate}
+                      onChange={(e) => { setChequeStartDate(e.target.value); setChequeFilterPreset("range"); }}
+                      style={{ padding: "0.35rem 0.5rem", fontSize: "0.84rem", width: "auto" }}
+                    />
+                    <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>થી</span>
+                    <input
+                      type="date"
+                      className="form-input filter-date"
+                      value={chequeEndDate}
+                      onChange={(e) => { setChequeEndDate(e.target.value); setChequeFilterPreset("range"); }}
+                      style={{ padding: "0.35rem 0.5rem", fontSize: "0.84rem", width: "auto" }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: "1rem", padding: "0.75rem 1rem", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "10px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div>
+                    <strong style={{ color: "#1d4ed8" }}>
+                      🏦 {chequeFilterPreset === "future" ? "આગળની તારીખના ચેક (PDC)" : chequeFilterPreset === "today" ? "આજની તારીખના ચેક" : chequeFilterPreset === "range" ? "પસંદ કરેલ તારીખ રેન્જના ચેક" : "તમામ ચેક રજીસ્ટર"}
+                    </strong>
+                    <div style={{ fontSize: "0.82rem", color: "#1e40af" }}>કુલ ચેક: {filteredCheques.length}</div>
+                  </div>
+                  <div style={{ fontSize: "1.1rem", fontWeight: "800", color: "#1d4ed8" }}>
+                    કુલ ચેક રકમ: ₹{totalFilteredChequesAmount.toLocaleString('en-IN')}
+                  </div>
+                </div>
+
+                {filteredCheques.length === 0 ? (
+                  <div className="glass-panel" style={{ padding: "2.5rem", textAlign: "center", color: "var(--text-muted)", borderRadius: "10px" }}>
+                    આ ફિલ્ટરમાં કોઈ ચેક નોંધાયેલો નથી.
+                  </div>
+                ) : (
+                  <div className="table-responsive" style={{ overflowX: "auto" }}>
+                    <table className="chopdo-table" style={{ background: "#fff", borderRadius: "10px", overflow: "hidden", boxShadow: "0 2px 10px rgba(0,0,0,0.05)" }}>
+                      <thead>
+                        <tr>
+                          <th>ચેક તારીખ</th>
+                          <th>ચેક નંબર</th>
+                          <th>પાર્ટી / ખેડૂત</th>
+                          <th>સંદર્ભ (બિલ/પાવતી)</th>
+                          <th>બિલ તારીખ</th>
+                          <th>બેંક</th>
+                          <th style={{ textAlign: "right" }}>ચેક રકમ (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredCheques.map((c, idx) => {
+                          const chqDmy = c.chequeDate ? c.chequeDate.split('-').reverse().join('/') : '—';
+                          const entDmy = c.entryDate ? c.entryDate.split('-').reverse().join('/') : '—';
+                          const isFuture = c.chequeDate && c.chequeDate > todayYMD;
+                          const isToday = c.chequeDate === todayYMD;
+                          return (
+                            <tr key={idx} style={{ background: isToday ? "#fefce8" : isFuture ? "#f0f9ff" : "#fff" }}>
+                              <td style={{ fontWeight: "800", color: isToday ? "#b45309" : isFuture ? "#0369a1" : "#334155", whiteSpace: "nowrap" }}>
+                                {chqDmy}
+                                {isToday && <span style={{ marginLeft: "6px", fontSize: "0.7rem", background: "#fef08a", color: "#854d0e", padding: "1px 5px", borderRadius: "4px" }}>આજે</span>}
+                                {isFuture && <span style={{ marginLeft: "6px", fontSize: "0.7rem", background: "#bae6fd", color: "#075985", padding: "1px 5px", borderRadius: "4px" }}>PDC</span>}
+                              </td>
+                              <td style={{ fontWeight: "700", fontFamily: "monospace", fontSize: "0.92rem" }}>#{c.chequeNumber || '—'}</td>
+                              <td>
+                                <div style={{ fontWeight: "800", color: "#1e293b" }}>{c.partyName}</div>
+                                <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                                  {c.villageName ? c.villageName : ''}{c.villageName && c.mobileNumber ? ' • ' : ''}{c.mobileNumber || ''}
+                                </div>
+                              </td>
+                              <td>
+                                <span style={{ fontWeight: "700" }}>{c.refNo}</span>
+                                <span style={{ marginLeft: "6px", fontSize: "0.72rem", padding: "2px 6px", borderRadius: "4px", background: "#f1f5f9", color: "#475569", fontWeight: "600" }}>{c.subType}</span>
+                              </td>
+                              <td style={{ fontSize: "0.85rem", color: "#475569", whiteSpace: "nowrap" }}>{entDmy}</td>
+                              <td style={{ fontSize: "0.85rem", color: "#475569" }}>{c.bankName}</td>
+                              <td style={{ textAlign: "right", fontWeight: "800", color: "#0f172a", fontSize: "0.95rem" }}>
+                                ₹{c.amount.toLocaleString('en-IN')}
                               </td>
                             </tr>
                           );
