@@ -3900,7 +3900,7 @@ export default function Home() {
   return (
     <>
       {renderClassicBill("વેચનાર માટે")}
-      {lastSavedData.purchaseType !== 'Direct' && renderClassicBill("APMC માટે (બજાર સમિતિ નકલ)", "apmc-second-copy")}
+      {lastSavedData.purchaseType !== 'Direct' && renderClassicBill("બજાર સમિતિ નકલ", "apmc-second-copy")}
     </>
   );
 })())}<div className="hide-on-print" style={{ maxWidth: "440px", margin: "0 auto", marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem", borderTop: "2px dashed #cbd5e1", paddingTop: "0.8rem" }}>
