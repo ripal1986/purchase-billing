@@ -820,71 +820,25 @@ export default function Home() {
     setIsProcessing(true);
 
     try {
-      const todayString = formData.date.replace(/-/g, ""); 
-      const dailyKey = `dailySeq_${todayString}`;
-      
-      // 1. Fetch latest entries to determine correct next voucher and daily seq
-      let currentVoucher = isAPMC ? (parseInt(voucherSettings.apmcStart, 10) || 10001) : (parseInt(voucherSettings.directStart, 10) || 1);
-      let maxDailyNum = 0;
-      
-      try {
-        const resRead = await fetch('/api/sheets/read');
-        const readData = await resRead.json();
-        const sheetNameStr = isAPMC ? "APMC" : "Direct";
-        let maxFound = isNaN(currentVoucher) ? 0 : currentVoucher - 1;
-        
-        if (readData && readData.success && readData.data) {
-           const endVoucherCheck = isAPMC ? parseInt(voucherSettings.apmcEnd, 10) : parseInt(voucherSettings.directEnd, 10);
-           const startVoucherCheck = isAPMC ? parseInt(voucherSettings.apmcStart, 10) : parseInt(voucherSettings.directStart, 10);
-           
-           readData.data.forEach(item => {
-             if (item.sheetName === sheetNameStr) {
-               const v = parseInt(item.voucherId, 10);
-               // Only consider voucher IDs within the current active series range
-               if (!isNaN(v) && v >= startVoucherCheck && v <= endVoucherCheck && v > maxFound) {
-                 maxFound = v;
-               }
-             }
-             if (item.date === formData.date && item.dailyPurchaseId) {
-               const parts = item.dailyPurchaseId.split("-");
-               if (parts.length === 3) {
-                 const num = parseInt(parts[2], 10);
-                 if (!isNaN(num) && num > maxDailyNum) maxDailyNum = num;
-               }
-             }
-           });
-        }
-        currentVoucher = maxFound + 1;
-      } catch (err) {
-        console.error("Error fetching latest voucher series", err);
-      }
-
-      // Use user provided voucher ID if admin overrides
-      if (role === "admin" && formData.voucherId && formData.voucherId.trim() !== "") {
-        currentVoucher = formData.voucherId.trim();
-      } else {
-        const endVoucher = isAPMC ? parseInt(voucherSettings.apmcEnd, 10) : parseInt(voucherSettings.directEnd, 10);
-        if (currentVoucher > endVoucher) {
-          alert(`${isAPMC ? 'APMC' : 'Direct'} સિરીઝ ની રેન્જ પૂરી થઈ ગઈ છે! (છેલ્લો વાઉચર નંબર: ${currentVoucher - 1})`);
-          setIsProcessing(false);
-          return;
-        }
-      }
+      const manualVoucher = (role === "admin" && formData.voucherId && formData.voucherId.trim() !== "")
+        ? formData.voucherId.trim()
+        : "";
+      const startVoucher = isAPMC ? (parseInt(voucherSettings.apmcStart, 10) || 10001) : (parseInt(voucherSettings.directStart, 10) || 1);
+      const endVoucher = isAPMC ? (parseInt(voucherSettings.apmcEnd, 10) || 999999) : (parseInt(voucherSettings.directEnd, 10) || 999999);
 
       const actualVariety = formData.variety === "Other" ? formData.customVariety : formData.variety;
-
-      const currentDailyNum = maxDailyNum + 1;
-      const dailyPurchaseId = `PUR-${todayString}-${currentDailyNum.toString().padStart(3, '0')}`;
-
       const cashVal = parseFloat(paymentData.cashAmount) || 0;
       const chequeVal = parseFloat(paymentData.chequeAmount) || 0;
       const isPaid = (cashVal + chequeVal) >= finalAmount;
 
       const payload = {
         ...formData,
-        voucherId: currentVoucher.toString(),
+        voucherId: manualVoucher,
+        autoAssignVoucher: !manualVoucher,
+        voucherSeriesStart: startVoucher,
+        voucherSeriesEnd: endVoucher,
         sheetName: isAPMC ? "APMC" : "Direct",
-        dailyPurchaseId: dailyPurchaseId,
+        dailyPurchaseId: "",
         variety: actualVariety,
         netWeight,
         totalDeduction: totalDeduction.toFixed(2),
@@ -908,11 +862,18 @@ export default function Home() {
       const result = await response.json();
 
       if (result.success) {
-        localStorage.setItem(dailyKey, currentDailyNum.toString());
-        const newSettings = { 
-          ...voucherSettings, 
-          apmcCurrent: isAPMC ? voucherSettings.apmcCurrent + 1 : voucherSettings.apmcCurrent,
-          directCurrent: !isAPMC ? voucherSettings.directCurrent + 1 : voucherSettings.directCurrent
+        const savedPayload = {
+          ...payload,
+          id: result.id,
+          rowIndex: result.id,
+          voucherId: result.voucherId || payload.voucherId,
+          dailyPurchaseId: result.dailyPurchaseId || payload.dailyPurchaseId
+        };
+
+        const newSettings = {
+          ...voucherSettings,
+          apmcCurrent: isAPMC ? (parseInt(savedPayload.voucherId, 10) || voucherSettings.apmcCurrent) + 1 : voucherSettings.apmcCurrent,
+          directCurrent: !isAPMC ? (parseInt(savedPayload.voucherId, 10) || voucherSettings.directCurrent) + 1 : voucherSettings.directCurrent
         };
         setVoucherSettings(newSettings);
         localStorage.setItem("voucherSettings", JSON.stringify(newSettings));
@@ -923,12 +884,12 @@ export default function Home() {
         }).catch(err => console.error("Cloud voucher count save error:", err));
 
         if (role === "admin") {
-          setLastSavedData(payload);
+          setLastSavedData(savedPayload);
           setShowInvoiceModal(true);
+          setRecentEntries(prev => [savedPayload, ...prev]);
           setFormData(initialForm);
           setPaymentData({ cashAmount: "", chequeAmount: "", chequeNumber: "", chequeDate: "" });
           setActiveTab("completed");
-          fetchRecentEntries();
         } else {
           alert("એન્ટ્રી સફળતાપૂર્વક થઈ ગઈ છે! હવે એડમિન તેને ચેક કરશે.");
           setFormData(initialForm);
@@ -992,8 +953,12 @@ export default function Home() {
       if (result.success) {
         setLastSavedData(payload);
         setShowInvoiceModal(true);
+        setRecentEntries(prev => prev.map(item =>
+          (item.id === editingEntry.id || (item.voucherId === editingEntry.voucherId && item.sheetName === editingEntry.sheetName))
+            ? { ...item, ...payload }
+            : item
+        ));
         setEditingEntry(null);
-        fetchRecentEntries();
       } else {
         alert("અપ્રુવ કરવામાં ભૂલ: " + result.error);
       }

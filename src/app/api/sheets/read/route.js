@@ -16,10 +16,10 @@ export async function GET(request) {
 
   try {
     await initDb();
-    const neonRows = await sql`
-      SELECT * FROM purchases
-      ORDER BY id DESC
-    `;
+    const numLimit = limit ? parseInt(limit, 10) : 0;
+    const neonRows = (!startDate && !endDate && !isNaN(numLimit) && numLimit > 0)
+      ? await sql`SELECT * FROM purchases ORDER BY id DESC LIMIT ${Math.max(numLimit * 2, 100)}`
+      : await sql`SELECT * FROM purchases ORDER BY id DESC`;
 
     let allData = (neonRows || []).map(formatDbRow);
 

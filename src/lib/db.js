@@ -72,6 +72,19 @@ export async function initDb() {
   if (dbInitialized) return true;
 
   try {
+    // Fast single-query check: if all tables already exist, skip DDL round-trips
+    const check = await sql`
+      SELECT
+        to_regclass('public.settings') AS s,
+        to_regclass('public.purchases') AS p,
+        to_regclass('public.payments') AS py,
+        to_regclass('public.print_jobs') AS pj
+    `;
+    if (check[0]?.s && check[0]?.p && check[0]?.py && check[0]?.pj) {
+      dbInitialized = true;
+      return true;
+    }
+
     await sql`
       CREATE TABLE IF NOT EXISTS settings (
         key VARCHAR(100) PRIMARY KEY,
