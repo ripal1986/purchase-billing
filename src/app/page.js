@@ -660,8 +660,9 @@ export default function Home() {
 
   useEffect(() => {
     const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split("T")[0];
-    const todayStr = today.toISOString().split("T")[0];
+    const pad = (n) => String(n).padStart(2, '0');
+    const firstDay = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`;
+    const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
     setExportStartDate(firstDay);
     setExportEndDate(todayStr);
   }, []);
