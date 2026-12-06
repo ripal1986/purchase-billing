@@ -394,20 +394,25 @@ export default function Home() {
         import("jspdf"),
       ]);
 
-      // Convert modern CSS colors (lab/oklch/oklab) to standard hex/rgb for html2canvas compatibility
+      // Convert modern CSS colors (lab/oklch/oklab/color) to guaranteed rgb()/rgba() for html2canvas compatibility
       const tmpCanvas = document.createElement("canvas");
       tmpCanvas.width = 1;
       tmpCanvas.height = 1;
-      const tmpCtx = tmpCanvas.getContext("2d");
+      const tmpCtx = tmpCanvas.getContext("2d", { willReadFrequently: true });
       const toSafeColor = (val) => {
         if (!val || typeof val !== "string") return val;
         if (!val.includes("lab(") && !val.includes("oklch(") && !val.includes("oklab(") && !val.includes("color(")) {
           return val;
         }
         try {
-          tmpCtx.fillStyle = "#000000";
+          tmpCtx.clearRect(0, 0, 1, 1);
+          tmpCtx.fillStyle = "rgba(0,0,0,0)";
           tmpCtx.fillStyle = val;
-          return tmpCtx.fillStyle;
+          tmpCtx.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = tmpCtx.getImageData(0, 0, 1, 1).data;
+          if (a === 0) return "transparent";
+          if (a === 255) return `rgb(${r}, ${g}, ${b})`;
+          return `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
         } catch {
           return "#000000";
         }
@@ -474,6 +479,14 @@ export default function Home() {
         onclone: (clonedDoc) => {
           // Remove Tailwind v4 stylesheets containing lab()/oklch() so html2canvas doesn't crash
           clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach((s) => s.remove());
+          // Sanitize any inline style attributes anywhere in clonedDoc (html, body, modals, etc.)
+          clonedDoc.querySelectorAll("*").forEach((el) => {
+            const rawStyle = el.getAttribute && el.getAttribute("style");
+            if (rawStyle && (rawStyle.includes("lab(") || rawStyle.includes("oklch(") || rawStyle.includes("oklab(") || rawStyle.includes("color("))) {
+              const cleaned = rawStyle.replace(/(?:ok)?lab\([^)]*\)|oklch\([^)]*\)|color\([^)]*\)/gi, "#000000");
+              el.setAttribute("style", cleaned);
+            }
+          });
           const clonedRoot = clonedDoc.querySelector(`[${markerAttr}="true"]`);
           if (!clonedRoot) return;
           const clonedNodes = [clonedRoot, ...clonedRoot.querySelectorAll("*")];
@@ -485,6 +498,10 @@ export default function Home() {
                 cn.style[k] = v;
               }
             });
+            cn.style.boxShadow = "none";
+            cn.style.textShadow = "none";
+            cn.style.backgroundImage = "none";
+            cn.style.outlineColor = "transparent";
           });
           clonedRoot.style.boxShadow = "none";
           clonedRoot.style.backgroundColor = "#ffffff";
