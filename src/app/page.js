@@ -120,6 +120,7 @@ export default function Home() {
     directCurrent: 20001,
     bankName: "ICICI Bank",
     firmName: "DARSHAN SEEDS INDUSTRIES",
+    ricohA4DriverA5Mode: false,
   });
 
   // Entry Form State
@@ -313,7 +314,7 @@ export default function Home() {
 
   const [isPrintingPdf, setIsPrintingPdf] = useState(false);
 
-  const generateA5PdfBlob = async (elements) => {
+  const generateA5PdfBlob = async (elements, { useRicohA4Mode = false } = {}) => {
     const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
       import("html2canvas"),
       import("jspdf"),
@@ -342,12 +343,13 @@ export default function Home() {
       }
     };
 
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a5" });
+    const pdfFormat = useRicohA4Mode ? "a4" : "a5";
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: pdfFormat });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
     const margin = 8;
-    const maxW = pageW - margin * 2;
-    const maxH = pageH - margin * 2;
+    const maxW = useRicohA4Mode ? 132 : (pageW - margin * 2);
+    const maxH = useRicohA4Mode ? 194 : (pageH - margin * 2);
 
     for (let i = 0; i < elements.length; i++) {
       const targetEl = elements[i];
@@ -473,7 +475,7 @@ export default function Home() {
         h = maxH;
         w = (props.width * h) / props.height;
       }
-      if (i > 0) pdf.addPage("a5", "portrait");
+      if (i > 0) pdf.addPage(pdfFormat, "portrait");
       pdf.addImage(imgData, "PNG", (pageW - w) / 2, margin, w, h);
     }
 
@@ -488,7 +490,7 @@ export default function Home() {
     }
     setIsPrintingPdf(true);
     try {
-      const pdfBlob = await generateA5PdfBlob(els);
+      const pdfBlob = await generateA5PdfBlob(els, { useRicohA4Mode: !!voucherSettings.ricohA4DriverA5Mode });
       const pdfUrl = URL.createObjectURL(pdfBlob);
 
       const oldFrame = document.getElementById('voucher-pdf-print-frame');
@@ -3895,6 +3897,7 @@ export default function Home() {
               directCurrent: parseInt(voucherSettings.directStart, 10), 
               bankName: voucherSettings.bankName,
               firmName: voucherSettings.firmName,
+              ricohA4DriverA5Mode: !!voucherSettings.ricohA4DriverA5Mode,
               managerUsername: voucherSettings.managerUsername,
               managerPassword: voucherSettings.managerPassword
             };
@@ -3951,6 +3954,21 @@ export default function Home() {
             <div className="form-group" style={{ marginTop: "1rem" }}>
               <label className="form-label">પ્રિન્ટ માટે પેઢીનું નામ (Firm Name)</label>
               <input type="text" className="form-input" value={voucherSettings.firmName || ""} onChange={(e) => setVoucherSettings({...voucherSettings, firmName: e.target.value})} placeholder="દા.ત. DARSHAN SEEDS INDUSTRIES" />
+            </div>
+
+            <div className="form-group" style={{ marginTop: "1rem", padding: "0.75rem", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "8px" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "0.6rem", cursor: "pointer", fontWeight: "700", color: "#1e3a8a", fontSize: "0.9rem" }}>
+                <input
+                  type="checkbox"
+                  checked={!!voucherSettings.ricohA4DriverA5Mode}
+                  onChange={(e) => setVoucherSettings({...voucherSettings, ricohA4DriverA5Mode: e.target.checked})}
+                  style={{ width: "18px", height: "18px" }}
+                />
+                RICOH A4-ડ્રાઈવરમાં A5 કાગળ મોડ (જો પ્રિન્ટ બંને બાજુથી કપાતી હોય તો ચાલુ કરો)
+              </label>
+              <div style={{ fontSize: "0.78rem", color: "#1e40af", marginTop: "4px", paddingLeft: "26px" }}>
+                જ્યારે પ્રિન્ટર ડ્રાઈવર A4 પર સેટ હોય અને ટ્રેમાં વચ્ચે A5 કાગળ મૂકેલો હોય ત્યારે બિલને બરાબર વચ્ચે (132mm માં) ફિટ કરીને પ્રિન્ટ કરશે.
+              </div>
             </div>
 
             <h3 style={{fontSize: "1rem", marginTop: "1.5rem", marginBottom: "0.5rem"}}>મેનેજર લોગીન સેટિંગ્સ</h3>
