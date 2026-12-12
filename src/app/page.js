@@ -1291,13 +1291,14 @@ export default function Home() {
 
     const completedEntries = entriesToExport.filter(e => {
       const actualSheetName = e.sheetName || e.purchaseType || 'APMC';
-      if (e.status?.trim().toLowerCase() !== 'completed' || actualSheetName !== sheetFilter) return false;
+      if (e.status?.trim().toLowerCase() !== 'completed') return false;
+      if (sheetFilter !== 'ALL' && actualSheetName !== sheetFilter) return false;
       const entryDateStr = normalizeToYMD(e.date, actualSheetName, e.dailyPurchaseId);
       return entryDateStr && entryDateStr >= normExportStart && entryDateStr <= normExportEnd;
     });
 
     if (completedEntries.length === 0) {
-      alert(`${exportStartDate} થી ${exportEndDate} સુધીની કોઈ ${sheetFilter === 'APMC' ? 'APMC' : 'Direct'} કમ્પ્લીટ એન્ટ્રી મળી નથી!`);
+      alert(`${exportStartDate} થી ${exportEndDate} સુધીની કોઈ ${sheetFilter === 'ALL' ? 'APMC / Direct' : (sheetFilter === 'APMC' ? 'APMC' : 'Direct')} કમ્પ્લીટ એન્ટ્રી મળી નથી!`);
       return;
     }
 
@@ -1338,7 +1339,8 @@ export default function Home() {
       const bankLedger = escapeXml(entry.bankName || voucherSettings.bankName || "icici bank ltd cc");
       const cashLedger = "Cash";
       const purchaseLedger = "Purchase";
-      const partyName = escapeXml(sheetFilter === 'Direct' ? "FARMERS PURCHASE DIRECT" : "FARMERS PURCHASE APMC");
+      const entrySheetName = entry.sheetName || entry.purchaseType || 'APMC';
+      const partyName = escapeXml(entrySheetName === 'Direct' ? "FARMERS PURCHASE DIRECT" : "FARMERS PURCHASE APMC");
       const voucherType = "Point of Purchase";
 
       xml += `
@@ -1490,7 +1492,8 @@ export default function Home() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Tally_${sheetFilter === 'APMC' ? 'APMC' : 'Direct'}_${exportStartDate}_to_${exportEndDate}.xml`;
+    const prefix = sheetFilter === 'ALL' ? 'All_APMC_Direct' : (sheetFilter === 'APMC' ? 'APMC' : 'Direct');
+    a.download = `Tally_${prefix}_${exportStartDate}_to_${exportEndDate}.xml`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -5064,9 +5067,19 @@ export default function Home() {
               </div>
             </div>
             
-            <div style={{ display: "flex", gap: "1rem", justifyContent: "center" }}>
-              <button onClick={() => { handleExportTallyXML('APMC'); setShowExportModal(false); }} className="btn btn-primary" style={{ flex: 1, backgroundColor: "var(--primary)" }}>APMC XML</button>
-              <button onClick={() => { handleExportTallyXML('Direct'); setShowExportModal(false); }} className="btn btn-primary" style={{ flex: 1, backgroundColor: "var(--primary)" }}>Direct XML</button>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+              <button
+                type="button"
+                onClick={() => { handleExportTallyXML('ALL'); setShowExportModal(false); }}
+                className="btn btn-primary"
+                style={{ width: "100%", backgroundColor: "var(--primary)", padding: "0.75rem", fontWeight: "800", fontSize: "0.98rem" }}
+              >
+                📥 APMC + Direct બંને (એકસાથે XML)
+              </button>
+              <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
+                <button type="button" onClick={() => { handleExportTallyXML('APMC'); setShowExportModal(false); }} className="btn btn-outline" style={{ flex: 1, fontSize: "0.85rem" }}>ફક્ત APMC XML</button>
+                <button type="button" onClick={() => { handleExportTallyXML('Direct'); setShowExportModal(false); }} className="btn btn-outline" style={{ flex: 1, fontSize: "0.85rem" }}>ફક્ત Direct XML</button>
+              </div>
             </div>
           </div>
         </div>
