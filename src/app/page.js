@@ -111,6 +111,7 @@ export default function Home() {
   const [reportTypeFilter, setReportTypeFilter] = useState("all"); // "all", "APMC", "Direct"
   const [reportPaymentFilter, setReportPaymentFilter] = useState("all"); // "all", "cash", "cheque", "baki"
   const [reportViewMode, setReportViewMode] = useState("both"); // "both", "purchase", "payment"
+  const [reportSubTab, setReportSubTab] = useState("rojmed"); // "rojmed" | "daywise"
 
   // Settings state
   const [voucherSettings, setVoucherSettings] = useState({
@@ -865,7 +866,7 @@ export default function Home() {
   const fetchRecentEntries = async (forceAll = false) => {
     setIsLoadingRecent(true);
     try {
-      let url = '/api/sheets/read?tab=' + activeTab + '&limit=' + ((activeTab === 'report' || activeTab === 'payment' || activeTab === 'pending') ? '300' : '50');
+      let url = '/api/sheets/read?tab=' + activeTab + '&limit=' + (activeTab === 'report' ? '2000' : (activeTab === 'payment' || activeTab === 'pending') ? '300' : '50');
       if (activeTab === 'dashboard') {
          const d = new Date();
          const currentYear = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
@@ -2407,6 +2408,87 @@ export default function Home() {
           ? ((reportTotalPurchaseAmount / reportTotalWeight) * 20).toFixed(2) 
           : "0.00";
 
+        // Group reportDayEntries by date for Day-Wise Purchase Summary
+        const dayWiseMap = {};
+        reportDayEntries.forEach((entry) => {
+          const ymd = normalizeToYMD(entry.date, entry.sheetName, entry.dailyPurchaseId) || 'Unknown';
+          if (!dayWiseMap[ymd]) {
+            dayWiseMap[ymd] = {
+              dateYMD: ymd,
+              dateDMY: ymd !== 'Unknown' ? ymd.split('-').reverse().join('/') : '—',
+              billCount: 0,
+              apmcCount: 0,
+              directCount: 0,
+              totalWeightKg: 0,
+              totalAmount: 0,
+              totalCash: 0,
+              totalCheque: 0,
+              totalBaki: 0,
+            };
+          }
+          const grp = dayWiseMap[ymd];
+          const finalAmt = parseFloat(entry.finalAmount) || 0;
+          const finalWt = Math.floor(parseFloat(entry.finalWeight) || 0);
+          const cashAmt = parseFloat(entry.cashAmount) || 0;
+          const chequeAmt = parseFloat(entry.chequeAmount) || 0;
+          const bakiAmt = Math.max(0, finalAmt - (cashAmt + chequeAmt));
+          const pType = entry.purchaseType || entry.sheetName;
+
+          grp.billCount += 1;
+          if (pType === 'APMC') grp.apmcCount += 1;
+          else grp.directCount += 1;
+          grp.totalWeightKg += finalWt;
+          grp.totalAmount += finalAmt;
+          grp.totalCash += cashAmt;
+          grp.totalCheque += chequeAmt;
+          grp.totalBaki += bakiAmt;
+        });
+        const dayWiseRows = Object.values(dayWiseMap).sort((a, b) => b.dateYMD.localeCompare(a.dateYMD));
+
+        const handleExportDayWiseExcel = async () => {
+          if (dayWiseRows.length === 0) {
+            alert("એક્સપોર્ટ કરવા માટે કોઈ ડેટા નથી.");
+            return;
+          }
+          const XLSX = await import("xlsx");
+          const rows = dayWiseRows.map((r, idx) => ({
+            "ક્રમ": idx + 1,
+            "તારીખ": r.dateDMY,
+            "કુલ બિલ": r.billCount,
+            "APMC બિલ": r.apmcCount,
+            "Direct બિલ": r.directCount,
+            "કુલ વજન (કિલો)": r.totalWeightKg,
+            "મણ (૨૦ kg)": Number((r.totalWeightKg / 20).toFixed(1)),
+            "દળો (₹/૨૦kg)": r.totalWeightKg > 0 ? Number(((r.totalAmount / r.totalWeightKg) * 20).toFixed(2)) : 0,
+            "રોકડ (₹)": r.totalCash,
+            "ચેક (₹)": r.totalCheque,
+            "બાકી (₹)": r.totalBaki,
+            "કુલ ખરીદી રકમ (₹)": r.totalAmount,
+          }));
+          rows.push({
+            "ક્રમ": "",
+            "તારીખ": `કુલ (${dayWiseRows.length} દિવસ)`,
+            "કુલ બિલ": reportDayEntries.length,
+            "APMC બિલ": dayWiseRows.reduce((s, r) => s + r.apmcCount, 0),
+            "Direct બિલ": dayWiseRows.reduce((s, r) => s + r.directCount, 0),
+            "કુલ વજન (કિલો)": reportTotalWeight,
+            "મણ (૨૦ kg)": Number((reportTotalWeight / 20).toFixed(1)),
+            "દળો (₹/૨૦kg)": Number(reportDalo),
+            "રોકડ (₹)": reportTotalCashPaid,
+            "ચેક (₹)": reportTotalChequePaid,
+            "બાકી (₹)": reportTotalBakiAmount,
+            "કુલ ખરીદી રકમ (₹)": reportTotalPurchaseAmount,
+          });
+          const ws = XLSX.utils.json_to_sheet(rows);
+          ws['!cols'] = [
+            { wch: 6 }, { wch: 13 }, { wch: 9 }, { wch: 10 }, { wch: 10 },
+            { wch: 15 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 18 }
+          ];
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, "Day Wise Purchase");
+          XLSX.writeFile(wb, `DayWise_Purchase_${reportDate || 'All'}_to_${reportEndDate || 'All'}.xlsx`);
+        };
+
         const handlePrintReport = () => {
           const style = document.createElement('style');
           style.id = 'report-print-style';
@@ -2513,24 +2595,61 @@ export default function Home() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.6rem" }}>
                 <div>
                   <h2 style={{ color: "var(--primary)", margin: 0, fontSize: "1.3rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                    <FileText size={22} /> દૈનિક રોજમેળ (ચોપડા મેળ)
+                    <FileText size={22} /> {reportSubTab === "daywise" ? "તારીખવાર ખરીદી રિપોર્ટ (Day-Wise)" : "દૈનિક રોજમેળ (ચોપડા મેળ)"}
                   </h2>
                   <p style={{ color: "var(--text-muted)", margin: "2px 0 0 0", fontSize: "0.82rem" }}>
-                    દેશીનામા પદ્ધતિ: જમા પક્ષ (બેંક / રોકડ / બાકી) ⟷ ઉધાર પક્ષ (મગફળી ખરીદી)
+                    {reportSubTab === "daywise"
+                      ? "કઈ તારીખે કેટલા કિલો ખરીદી અને કેટલા રૂપિયા થયા — તારીખ પર ક્લિક કરવાથી તે દિવસનું રોજમેળ ખૂલશે"
+                      : "દેશીનામા પદ્ધતિ: જમા પક્ષ (બેંક / રોકડ / બાકી) ⟷ ઉધાર પક્ષ (મગફળી ખરીદી)"}
                   </p>
                 </div>
 
-                {/* ACTION BUTTONS: PRINT & WHATSAPP */}
-                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                {/* SUBTABS & ACTION BUTTONS */}
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
                   <button
                     type="button"
-                    onClick={handleShareReportWhatsApp}
-                    className="btn btn-outline"
-                    style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.8rem", fontSize: "0.85rem", borderColor: "#059669", color: "#059669" }}
-                    title="WhatsApp પર શેર કરો"
+                    onClick={() => setReportSubTab("rojmed")}
+                    className={`btn ${reportSubTab === "rojmed" ? "btn-primary" : "btn-outline"}`}
+                    style={{ padding: "0.45rem 0.8rem", fontSize: "0.85rem" }}
                   >
-                    <Share2 size={15} /> WhatsApp શેર
+                    📒 દૈનિક રોજમેળ
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportSubTab("daywise");
+                      if (reportDate && reportDate === reportEndDate) {
+                        setReportDate("");
+                        setReportEndDate("");
+                      }
+                    }}
+                    className={`btn ${reportSubTab === "daywise" ? "btn-primary" : "btn-outline"}`}
+                    style={{ padding: "0.45rem 0.8rem", fontSize: "0.85rem" }}
+                  >
+                    📅 તારીખવાર ખરીદી
+                  </button>
+
+                  {reportSubTab === "daywise" ? (
+                    <button
+                      type="button"
+                      onClick={handleExportDayWiseExcel}
+                      className="btn btn-outline"
+                      style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.8rem", fontSize: "0.85rem", borderColor: "#059669", color: "#059669" }}
+                      title="Excel ડાઉનલોડ કરો"
+                    >
+                      <Download size={15} /> Excel (XLS)
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleShareReportWhatsApp}
+                      className="btn btn-outline"
+                      style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.8rem", fontSize: "0.85rem", borderColor: "#059669", color: "#059669" }}
+                      title="WhatsApp પર શેર કરો"
+                    >
+                      <Share2 size={15} /> WhatsApp શેર
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -2539,7 +2658,7 @@ export default function Home() {
                     style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.8rem", fontSize: "0.85rem" }}
                     title="પ્રિન્ટ કરો"
                   >
-                    <Printer size={15} /> પ્રિન્ટ રોજમેળ
+                    <Printer size={15} /> {reportSubTab === "daywise" ? "પ્રિન્ટ રિપોર્ટ" : "પ્રિન્ટ રોજમેળ"}
                   </button>
                 </div>
               </div>
@@ -2661,7 +2780,7 @@ export default function Home() {
               {/* CHOPDO HEADER */}
               <div className="chopdo-header" style={{ background: "linear-gradient(to bottom, #fef9c3, #fef3c7)", borderBottom: "2px solid #1e293b", justifyContent: "center", textAlign: "center", flexDirection: "column", gap: "2px", padding: "0.6rem 1rem" }}>
                 <div style={{ fontSize: "1.02rem", fontWeight: "800", color: "#0f172a" }}>
-                  ॥ શ્રી ગણેશાય નમઃ ॥ &nbsp; 🌾 {voucherSettings.firmName || "દર્શન સીડ્સ ઇન્ડસ્ટ્રીઝ"} &nbsp; — &nbsp; તારીખ: {reportDateLabel} &nbsp; (કુલ બિલ: {reportDayEntries.length})
+                  ॥ શ્રી ગણેશાય નમઃ ॥ &nbsp; 🌾 {voucherSettings.firmName || "દર્શન સીડ્સ ઇન્ડસ્ટ્રીઝ"} &nbsp; — &nbsp; {reportSubTab === "daywise" ? "તારીખવાર ખરીદી" : "દૈનિક રોજમેળ"} ({reportDateLabel}) &nbsp; [કુલ બિલ: {reportDayEntries.length}]
                 </div>
               </div>
 
@@ -2681,6 +2800,103 @@ export default function Home() {
                   >
                     આજની તારીખ જુઓ
                   </button>
+                </div>
+              ) : reportSubTab === "daywise" ? (
+                <div style={{ padding: "0.75rem", background: "#ffffff" }}>
+                  <div className="hide-on-print" style={{ marginBottom: "0.6rem", fontSize: "0.84rem", color: "#1e40af", background: "#eff6ff", padding: "0.5rem 0.75rem", borderRadius: "8px", border: "1px solid #bfdbfe", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
+                    <span>💡 કોઈપણ તારીખ પર ક્લિક કરવાથી તે તારીખનું <strong>દૈનિક રોજમેળ</strong> પેજ ખૂલી જશે.</span>
+                    <strong>કુલ દિવસો: {dayWiseRows.length} | કુલ વજન: {reportTotalWeight.toLocaleString('en-IN')} kg ({(reportTotalWeight / 20).toFixed(1)} મણ) | કુલ રકમ: ₹{reportTotalPurchaseAmount.toLocaleString('en-IN')}</strong>
+                  </div>
+                  <div className="table-responsive" style={{ overflowX: "auto" }}>
+                    <table className="chopdo-table" style={{ width: "100%", borderCollapse: "collapse", background: "#fff" }}>
+                      <thead>
+                        <tr style={{ background: "#f8fafc" }}>
+                          <th>તારીખ (રોજમેળ માટે ક્લિક કરો)</th>
+                          <th style={{ textAlign: "center" }}>બિલ</th>
+                          <th style={{ textAlign: "right" }}>ખરીદી વજન (કિલો / મણ)</th>
+                          <th style={{ textAlign: "right" }}>સરેરાશ દળો</th>
+                          <th style={{ textAlign: "right" }}>રોકડ / ચેક / બાકી (₹)</th>
+                          <th style={{ textAlign: "right" }}>કુલ રકમ (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dayWiseRows.map((r) => {
+                          const dalo = r.totalWeightKg > 0 ? ((r.totalAmount / r.totalWeightKg) * 20).toFixed(2) : "0.00";
+                          return (
+                            <tr key={r.dateYMD} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                              <td>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (r.dateYMD !== 'Unknown') {
+                                      setReportDate(r.dateYMD);
+                                      setReportEndDate(r.dateYMD);
+                                      setReportSubTab("rojmed");
+                                    }
+                                  }}
+                                  style={{
+                                    background: "#eff6ff",
+                                    border: "1px solid #bfdbfe",
+                                    borderRadius: "6px",
+                                    padding: "4px 10px",
+                                    color: "#1d4ed8",
+                                    fontWeight: "800",
+                                    fontSize: "0.9rem",
+                                    cursor: "pointer",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "5px"
+                                  }}
+                                  title="આ તારીખનું દૈનિક રોજમેળ ખોલો"
+                                >
+                                  📅 {r.dateDMY} →
+                                </button>
+                              </td>
+                              <td style={{ textAlign: "center" }}>
+                                <div style={{ fontWeight: "800" }}>{r.billCount}</div>
+                                <div style={{ fontSize: "0.72rem", color: "#64748b" }}>
+                                  {r.apmcCount > 0 ? `APMC:${r.apmcCount}` : ''}{r.apmcCount > 0 && r.directCount > 0 ? ' | ' : ''}{r.directCount > 0 ? `Dir:${r.directCount}` : ''}
+                                </div>
+                              </td>
+                              <td style={{ textAlign: "right" }}>
+                                <strong style={{ color: "#15803d", fontSize: "0.95rem" }}>{r.totalWeightKg.toLocaleString('en-IN')} kg</strong>
+                                <div style={{ fontSize: "0.75rem", color: "#64748b" }}>({(r.totalWeightKg / 20).toFixed(1)} મણ)</div>
+                              </td>
+                              <td style={{ textAlign: "right", fontWeight: "700", color: "#b45309" }}>
+                                ₹{dalo}
+                              </td>
+                              <td style={{ textAlign: "right", fontSize: "0.78rem", color: "#475569" }}>
+                                {r.totalCash > 0 && <div>રોકડ: ₹{r.totalCash.toLocaleString('en-IN')}</div>}
+                                {r.totalCheque > 0 && <div>ચેક: ₹{r.totalCheque.toLocaleString('en-IN')}</div>}
+                                {r.totalBaki > 0 && <div style={{ color: "#dc2626", fontWeight: "700" }}>બાકી: ₹{r.totalBaki.toLocaleString('en-IN')}</div>}
+                              </td>
+                              <td style={{ textAlign: "right", fontWeight: "900", color: "#0f172a", fontSize: "0.98rem" }}>
+                                ₹{r.totalAmount.toLocaleString('en-IN')}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr style={{ background: "#fef9c3", fontWeight: "900", borderTop: "2px solid #1e293b" }}>
+                          <td>કુલ ({dayWiseRows.length} દિવસ)</td>
+                          <td style={{ textAlign: "center" }}>{reportDayEntries.length}</td>
+                          <td style={{ textAlign: "right", color: "#15803d" }}>
+                            {reportTotalWeight.toLocaleString('en-IN')} kg
+                            <div style={{ fontSize: "0.75rem", color: "#475569" }}>({(reportTotalWeight / 20).toFixed(1)} મણ)</div>
+                          </td>
+                          <td style={{ textAlign: "right", color: "#b45309" }}>₹{reportDalo}</td>
+                          <td style={{ textAlign: "right", fontSize: "0.78rem" }}>
+                            રોકડ: ₹{reportTotalCashPaid.toLocaleString('en-IN')} | ચેક: ₹{reportTotalChequePaid.toLocaleString('en-IN')}
+                            {reportTotalBakiAmount > 0 && <div style={{ color: "#dc2626" }}>બાકી: ₹{reportTotalBakiAmount.toLocaleString('en-IN')}</div>}
+                          </td>
+                          <td style={{ textAlign: "right", color: "#b91c1c", fontSize: "1.05rem" }}>
+                            ₹{reportTotalPurchaseAmount.toLocaleString('en-IN')}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
                 </div>
               ) : (
                 <>
