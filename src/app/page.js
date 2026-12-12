@@ -120,7 +120,7 @@ export default function Home() {
     directCurrent: 20001,
     bankName: "ICICI Bank",
     firmName: "DARSHAN SEEDS INDUSTRIES",
-    ricohA4DriverA5Mode: false,
+    ricohA4DriverA5Mode: true,
   });
 
   // Entry Form State
@@ -347,9 +347,9 @@ export default function Home() {
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: pdfFormat });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 8;
-    const maxW = useRicohA4Mode ? 132 : (pageW - margin * 2);
-    const maxH = useRicohA4Mode ? 194 : (pageH - margin * 2);
+    const margin = 6;
+    const maxW = 136;
+    const maxH = 196;
 
     for (let i = 0; i < elements.length; i++) {
       const targetEl = elements[i];
@@ -413,7 +413,7 @@ export default function Home() {
           color: toSafeColor(cs.color),
           backgroundColor: toSafeColor(cs.backgroundColor),
           boxSizing: cs.boxSizing,
-          height: cs.height,
+          height: (node.tagName === "IMG" || node.tagName === "TR") ? cs.height : "",
         };
       });
 
@@ -449,11 +449,16 @@ export default function Home() {
             cn.style.textShadow = "none";
             cn.style.backgroundImage = "none";
             cn.style.outlineColor = "transparent";
+            if (cn.tagName !== "IMG") {
+              cn.style.overflow = "visible";
+            }
           });
           clonedRoot.style.position = "static";
           clonedRoot.style.left = "auto";
           clonedRoot.style.top = "auto";
-          clonedRoot.style.display = "block";
+          if (wasHiddenApmc) {
+            clonedRoot.style.display = "block";
+          }
           clonedRoot.style.boxShadow = "none";
           clonedRoot.style.backgroundColor = "#ffffff";
         },
@@ -682,7 +687,7 @@ export default function Home() {
           color: toSafeColor(cs.color),
           backgroundColor: toSafeColor(cs.backgroundColor),
           boxSizing: cs.boxSizing,
-          height: cs.height,
+          height: (node.tagName === "IMG" || node.tagName === "TR") ? cs.height : "",
         };
       });
 
@@ -720,6 +725,9 @@ export default function Home() {
             cn.style.textShadow = "none";
             cn.style.backgroundImage = "none";
             cn.style.outlineColor = "transparent";
+            if (cn.tagName !== "IMG") {
+              cn.style.overflow = "visible";
+            }
           });
           clonedRoot.style.boxShadow = "none";
           clonedRoot.style.backgroundColor = "#ffffff";
@@ -4148,7 +4156,7 @@ export default function Home() {
             {lastSavedData.purchaseType === 'Direct' && directBillFormat === 'modern' ? (
 
             <div className="w-full print-area block" style={{ padding: "0.5rem", width: "100%", display: "flex", justifyContent: "center", marginBottom: "0" }}>
-              <div className="w-full max-w-[13.6cm] mx-auto bg-white text-black border border-gray-300 shadow-md p-3 sm:p-4 rounded-lg print:border-[1.5px] print:border-black print:shadow-none print:p-2 print:rounded-none print-font print-direct-container" style={{ fontFamily: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif', width: "100%", maxWidth: "13.6cm", boxSizing: 'border-box' }}>
+              <div className="w-full max-w-[13.2cm] mx-auto bg-white text-black border border-gray-300 shadow-md p-4 rounded-lg print:border-[1.5px] print:border-black print:shadow-none print:p-2 print:rounded-none print-font print-direct-container" style={{ fontFamily: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif', width: "100%", maxWidth: "13.2cm", minHeight: "18.8cm", display: "flex", flexDirection: "column", justifyContent: "space-between", boxSizing: 'border-box' }}>
                 <div>
                   <header className="flex items-start justify-between border-b-2 border-black pb-2">
                     <div>
@@ -4181,9 +4189,9 @@ export default function Home() {
 
                   <section style={{ marginTop: '12px' }}>
                     <h2 className="mb-1 text-[11px] font-bold uppercase tracking-widest text-neutral-700" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>Items / વિગત</h2>
-                    <table className="w-full border-collapse text-xs">
+                    <table className="w-full border-collapse text-sm">
                       <thead>
-                        <tr className="border-y-2 border-black bg-neutral-100 text-[11px] uppercase font-bold">
+                        <tr className="border-y-2 border-black bg-neutral-100 text-xs uppercase font-bold">
                           <th className="px-2 text-center w-8" style={{ paddingTop: '6px', paddingBottom: '6px' }}>#</th>
                           <th className="px-2 text-left" style={{ paddingTop: '6px', paddingBottom: '6px' }}>Variety</th>
                           <th className="px-2 text-right" style={{ paddingTop: '6px', paddingBottom: '6px' }}>Net Wt. (kg)</th>
@@ -4241,9 +4249,9 @@ export default function Home() {
                     </table>
                   </section>
 
-                  <section className="mt-3 w-full sm:w-[85%]">
-                    <h2 className="mb-1 text-[11px] font-bold uppercase tracking-widest text-neutral-700" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>Payment Breakdown / ચુકવણી વિગત</h2>
-                    <table className="w-full text-xs">
+                  <section className="mt-4 w-full sm:w-[92%]">
+                    <h2 className="mb-1 text-xs font-bold uppercase tracking-widest text-neutral-700" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>Payment Breakdown / ચુકવણી વિગત</h2>
+                    <table className="w-full text-sm">
                       <tbody>
                         {lastSavedData.cashAmount > 0 && (
                           <tr className="border-b border-dashed border-neutral-300">
