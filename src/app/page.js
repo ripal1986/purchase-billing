@@ -311,147 +311,220 @@ export default function Home() {
     setActiveTab("payment");
   };
 
+  const [isPrintingPdf, setIsPrintingPdf] = useState(false);
+
+  const generateA5PdfBlob = async (elements) => {
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+      import("html2canvas"),
+      import("jspdf"),
+    ]);
+
+    const tmpCanvas = document.createElement("canvas");
+    tmpCanvas.width = 1;
+    tmpCanvas.height = 1;
+    const tmpCtx = tmpCanvas.getContext("2d", { willReadFrequently: true });
+    const toSafeColor = (val) => {
+      if (!val || typeof val !== "string") return val;
+      if (!val.includes("lab(") && !val.includes("oklch(") && !val.includes("oklab(") && !val.includes("color(")) {
+        return val;
+      }
+      try {
+        tmpCtx.clearRect(0, 0, 1, 1);
+        tmpCtx.fillStyle = "rgba(0,0,0,0)";
+        tmpCtx.fillStyle = val;
+        tmpCtx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = tmpCtx.getImageData(0, 0, 1, 1).data;
+        if (a === 0) return "transparent";
+        if (a === 255) return `rgb(${r}, ${g}, ${b})`;
+        return `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
+      } catch {
+        return "#000000";
+      }
+    };
+
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a5" });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const margin = 6;
+    const maxW = pageW - margin * 2;
+    const maxH = pageH - margin * 2;
+
+    for (let i = 0; i < elements.length; i++) {
+      const targetEl = elements[i];
+      const wasHiddenApmc = targetEl.classList.contains("apmc-second-copy");
+      const prevStyle = wasHiddenApmc ? {
+        display: targetEl.style.display,
+        position: targetEl.style.position,
+        left: targetEl.style.left,
+        top: targetEl.style.top,
+      } : null;
+
+      if (wasHiddenApmc) {
+        targetEl.style.display = "block";
+        targetEl.style.position = "fixed";
+        targetEl.style.left = "-9999px";
+        targetEl.style.top = "0";
+      }
+
+      const origNodes = [targetEl, ...targetEl.querySelectorAll("*")];
+      const styleSnapshots = origNodes.map((node) => {
+        const cs = window.getComputedStyle(node);
+        return {
+          display: cs.display,
+          position: cs.position,
+          flexDirection: cs.flexDirection,
+          justifyContent: cs.justifyContent,
+          alignItems: cs.alignItems,
+          gridTemplateColumns: cs.gridTemplateColumns,
+          gap: cs.gap,
+          width: node.tagName === "TABLE" || node === targetEl ? cs.width : "",
+          paddingTop: cs.paddingTop,
+          paddingRight: cs.paddingRight,
+          paddingBottom: cs.paddingBottom,
+          paddingLeft: cs.paddingLeft,
+          marginTop: cs.marginTop,
+          marginRight: cs.marginRight,
+          marginBottom: cs.marginBottom,
+          marginLeft: cs.marginLeft,
+          borderTopWidth: cs.borderTopWidth,
+          borderTopStyle: cs.borderTopStyle,
+          borderTopColor: toSafeColor(cs.borderTopColor),
+          borderRightWidth: cs.borderRightWidth,
+          borderRightStyle: cs.borderRightStyle,
+          borderRightColor: toSafeColor(cs.borderRightColor),
+          borderBottomWidth: cs.borderBottomWidth,
+          borderBottomStyle: cs.borderBottomStyle,
+          borderBottomColor: toSafeColor(cs.borderBottomColor),
+          borderLeftWidth: cs.borderLeftWidth,
+          borderLeftStyle: cs.borderLeftStyle,
+          borderLeftColor: toSafeColor(cs.borderLeftColor),
+          borderRadius: cs.borderRadius,
+          borderCollapse: cs.borderCollapse,
+          fontFamily: cs.fontFamily,
+          fontSize: cs.fontSize,
+          fontWeight: cs.fontWeight,
+          lineHeight: cs.lineHeight,
+          letterSpacing: cs.letterSpacing,
+          textAlign: cs.textAlign,
+          textTransform: cs.textTransform,
+          verticalAlign: cs.verticalAlign,
+          color: toSafeColor(cs.color),
+          backgroundColor: toSafeColor(cs.backgroundColor),
+          boxSizing: cs.boxSizing,
+          height: cs.height,
+        };
+      });
+
+      const markerAttr = "data-pdf-capture-root";
+      targetEl.setAttribute(markerAttr, "true");
+
+      const canvas = await html2canvas(targetEl, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        logging: false,
+        onclone: (clonedDoc) => {
+          clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach((s) => s.remove());
+          clonedDoc.querySelectorAll("*").forEach((el) => {
+            const rawStyle = el.getAttribute && el.getAttribute("style");
+            if (rawStyle && (rawStyle.includes("lab(") || rawStyle.includes("oklch(") || rawStyle.includes("oklab(") || rawStyle.includes("color("))) {
+              const cleaned = rawStyle.replace(/(?:ok)?lab\([^)]*\)|oklch\([^)]*\)|color\([^)]*\)/gi, "#000000");
+              el.setAttribute("style", cleaned);
+            }
+          });
+          const clonedRoot = clonedDoc.querySelector(`[${markerAttr}="true"]`);
+          if (!clonedRoot) return;
+          const clonedNodes = [clonedRoot, ...clonedRoot.querySelectorAll("*")];
+          clonedNodes.forEach((cn, idx) => {
+            const snap = styleSnapshots[idx];
+            if (!snap || !cn.style) return;
+            Object.entries(snap).forEach(([k, v]) => {
+              if (v !== "" && v !== undefined && v !== null) {
+                cn.style[k] = v;
+              }
+            });
+            cn.style.boxShadow = "none";
+            cn.style.textShadow = "none";
+            cn.style.backgroundImage = "none";
+            cn.style.outlineColor = "transparent";
+          });
+          clonedRoot.style.position = "static";
+          clonedRoot.style.left = "auto";
+          clonedRoot.style.top = "auto";
+          clonedRoot.style.display = "block";
+          clonedRoot.style.boxShadow = "none";
+          clonedRoot.style.backgroundColor = "#ffffff";
+        },
+      });
+
+      targetEl.removeAttribute(markerAttr);
+      if (wasHiddenApmc && prevStyle) {
+        targetEl.style.display = prevStyle.display;
+        targetEl.style.position = prevStyle.position;
+        targetEl.style.left = prevStyle.left;
+        targetEl.style.top = prevStyle.top;
+      }
+
+      const imgData = canvas.toDataURL("image/png");
+      const props = pdf.getImageProperties(imgData);
+      let w = maxW;
+      let h = (props.height * w) / props.width;
+      if (h > maxH) {
+        h = maxH;
+        w = (props.width * h) / props.height;
+      }
+      if (i > 0) pdf.addPage("a5", "portrait");
+      pdf.addImage(imgData, "PNG", (pageW - w) / 2, margin, w, h);
+    }
+
+    return pdf.output("blob");
+  };
+
   const handlePrintVoucher = async () => {
-    const contentEl = document.getElementById('voucher-print-content');
-    if (!contentEl) {
+    const els = Array.from(document.querySelectorAll('#voucher-print-content .print-direct-container, #voucher-print-content .print-apmc-container'));
+    if (els.length === 0) {
       window.print();
       return;
     }
+    setIsPrintingPdf(true);
+    try {
+      const pdfBlob = await generateA5PdfBlob(els);
+      const pdfUrl = URL.createObjectURL(pdfBlob);
 
-    const oldFrame = document.getElementById('voucher-print-iframe');
-    if (oldFrame) oldFrame.remove();
+      const oldFrame = document.getElementById('voucher-pdf-print-frame');
+      if (oldFrame) oldFrame.remove();
 
-    const iframe = document.createElement('iframe');
-    iframe.id = 'voucher-print-iframe';
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '148mm';
-    iframe.style.height = '210mm';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow.document;
-    const headTags = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
-      .filter(el => el.id !== 'voucher-print-style' && el.id !== 'report-print-style' && el.id !== 'cheque-print-style' && el.id !== 'payment-print-style' && el.id !== 'cheque-register-print-style')
-      .map(el => el.outerHTML)
-      .join('\n');
-
-    doc.open();
-    doc.write(`<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <base href="${window.location.origin}/" />
-  ${headTags}
-  <style>
-    @page {
-      size: 148mm 210mm;
-      margin: 6mm;
+      const iframe = document.createElement('iframe');
+      iframe.id = 'voucher-pdf-print-frame';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '1px';
+      iframe.style.height = '1px';
+      iframe.style.border = '0';
+      iframe.style.opacity = '0';
+      iframe.src = pdfUrl;
+      iframe.onload = () => {
+        setTimeout(() => {
+          try {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+          } catch (e) {
+            window.open(pdfUrl, '_blank');
+          }
+          setTimeout(() => {
+            if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            URL.revokeObjectURL(pdfUrl);
+          }, 60000);
+        }, 250);
+      };
+      document.body.appendChild(iframe);
+    } catch (err) {
+      console.error("A5 PDF Print Error:", err);
+      alert("પ્રિન્ટ તૈયાર કરવામાં એરર: " + (err?.message || err));
+    } finally {
+      setIsPrintingPdf(false);
     }
-    * {
-      box-sizing: border-box !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    html, body {
-      width: 136mm !important;
-      max-width: 136mm !important;
-      min-width: 0 !important;
-      height: auto !important;
-      min-height: 0 !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      background: #ffffff !important;
-      display: block !important;
-      overflow: visible !important;
-    }
-    .print-area {
-      width: 126mm !important;
-      max-width: 126mm !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      display: block !important;
-    }
-    .print-direct-container {
-      width: 124mm !important;
-      max-width: 124mm !important;
-      min-width: 0 !important;
-      margin: 0 !important;
-      padding: 3mm 3mm !important;
-      border: 1.5px solid #000 !important;
-      border-radius: 4px !important;
-      box-shadow: none !important;
-      page-break-inside: avoid !important;
-      break-inside: avoid !important;
-      font-size: 8.5pt !important;
-    }
-    .print-direct-container h1 {
-      font-size: 13pt !important;
-      line-height: 1.15 !important;
-    }
-    .print-direct-container table {
-      width: 100% !important;
-      font-size: 8pt !important;
-    }
-    .print-direct-container th,
-    .print-direct-container td {
-      padding-left: 3px !important;
-      padding-right: 3px !important;
-    }
-    .print-apmc-container {
-      width: 124mm !important;
-      max-width: 124mm !important;
-      min-width: 0 !important;
-      margin: 0 !important;
-      padding: 2mm 2.5mm !important;
-      border: 1.5px solid #000 !important;
-      box-shadow: none !important;
-      page-break-inside: avoid !important;
-      break-inside: avoid !important;
-      font-size: 8pt !important;
-    }
-    .print-apmc-container h1 {
-      font-size: 12.5pt !important;
-    }
-    .print-apmc-container table {
-      width: 100% !important;
-      font-size: 7.5pt !important;
-    }
-    .apmc-second-copy {
-      display: block !important;
-      page-break-before: always !important;
-      break-before: page !important;
-      page-break-after: avoid !important;
-      break-after: avoid !important;
-    }
-    .hide-on-print {
-      display: none !important;
-    }
-  </style>
-</head>
-<body>
-  ${contentEl.innerHTML}
-</body>
-</html>`);
-    doc.close();
-
-    // Wait for images inside iframe to finish loading before printing
-    const imgs = Array.from(doc.querySelectorAll('img'));
-    await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(res => {
-      img.onload = res;
-      img.onerror = res;
-      setTimeout(res, 1500);
-    })));
-
-    setTimeout(() => {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-      setTimeout(() => {
-        if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
-      }, 2000);
-    }, 150);
   };
 
   const handlePrintPaymentReceipt = () => {
@@ -4457,7 +4530,7 @@ export default function Home() {
               >
                 <Share2 size={18} /> {isGeneratingPdf ? "PDF બની રહી છે..." : "WhatsApp (PDF)"}
               </button>
-              <button type="button" onClick={handlePrintVoucher} className="btn btn-primary" style={{ flex: 1 }}><Printer size={18} /> પ્રિન્ટ (A5)</button>
+              <button type="button" disabled={isPrintingPdf} onClick={handlePrintVoucher} className="btn btn-primary" style={{ flex: 1 }}><Printer size={18} /> {isPrintingPdf ? "તૈયાર થઈ રહ્યું છે..." : "પ્રિન્ટ (A5)"}</button>
               </div>
 
               {/* REMOTE PRINT TO OFFICE PC / RIPAL'S PC */}
