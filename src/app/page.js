@@ -347,8 +347,8 @@ export default function Home() {
   ${headTags}
   <style>
     @page {
-      size: A5 portrait;
-      margin: 5mm;
+      size: 148mm 210mm;
+      margin: 6mm;
     }
     * {
       box-sizing: border-box !important;
@@ -356,8 +356,8 @@ export default function Home() {
       print-color-adjust: exact !important;
     }
     html, body {
-      width: 100% !important;
-      max-width: 100% !important;
+      width: 136mm !important;
+      max-width: 136mm !important;
       min-width: 0 !important;
       height: auto !important;
       min-height: 0 !important;
@@ -368,31 +368,41 @@ export default function Home() {
       overflow: visible !important;
     }
     .print-area {
-      width: 100% !important;
-      max-width: 100% !important;
+      width: 126mm !important;
+      max-width: 126mm !important;
       padding: 0 !important;
       margin: 0 !important;
       display: block !important;
     }
     .print-direct-container {
-      width: 100% !important;
-      max-width: 100% !important;
+      width: 124mm !important;
+      max-width: 124mm !important;
       min-width: 0 !important;
       margin: 0 !important;
-      padding: 3mm 3.5mm !important;
+      padding: 3mm 3mm !important;
       border: 1.5px solid #000 !important;
       border-radius: 4px !important;
       box-shadow: none !important;
       page-break-inside: avoid !important;
       break-inside: avoid !important;
+      font-size: 8.5pt !important;
     }
     .print-direct-container h1 {
-      font-size: 14.5pt !important;
+      font-size: 13pt !important;
       line-height: 1.15 !important;
     }
-    .print-apmc-container {
+    .print-direct-container table {
       width: 100% !important;
-      max-width: 100% !important;
+      font-size: 8pt !important;
+    }
+    .print-direct-container th,
+    .print-direct-container td {
+      padding-left: 3px !important;
+      padding-right: 3px !important;
+    }
+    .print-apmc-container {
+      width: 124mm !important;
+      max-width: 124mm !important;
       min-width: 0 !important;
       margin: 0 !important;
       padding: 2mm 2.5mm !important;
@@ -400,14 +410,14 @@ export default function Home() {
       box-shadow: none !important;
       page-break-inside: avoid !important;
       break-inside: avoid !important;
-      font-size: 8.5pt !important;
+      font-size: 8pt !important;
     }
     .print-apmc-container h1 {
-      font-size: 13pt !important;
+      font-size: 12.5pt !important;
     }
     .print-apmc-container table {
       width: 100% !important;
-      font-size: 8pt !important;
+      font-size: 7.5pt !important;
     }
     .apmc-second-copy {
       display: block !important;
