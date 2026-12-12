@@ -2350,10 +2350,14 @@ export default function Home() {
           reportTotalChequePaid += chequeAmt;
           reportTotalBakiAmount += bakiAmt;
 
-          // 1. શ્રી મગફળી ખરીદ ખાતે ઉધાર (Debit Side)
+          // 1. ખરીદી એન્ટ્રી (Modern Rojmed Row)
           reportPurchaseList.push({
             id: entry.id || entry.voucherId,
             voucherId: entry.voucherId,
+            dateDMY: (() => {
+              const ymd = normalizeToYMD(entry.date, entry.sheetName, entry.dailyPurchaseId);
+              return ymd ? ymd.split('-').reverse().join('/') : (entry.date || '');
+            })(),
             purchaseType: entry.purchaseType || entry.sheetName,
             farmerName: entry.farmerName,
             villageName: entry.villageName,
@@ -2362,6 +2366,11 @@ export default function Home() {
             finalWeight: finalWt,
             purchaseRate: entry.purchaseRate,
             finalAmount: finalAmt,
+            cashAmount: cashAmt,
+            chequeAmount: chequeAmt,
+            chequeNumber: entry.chequeNumber || '',
+            chequeDate: entry.chequeDate || '',
+            bakiAmount: bakiAmt,
             rawEntry: entry
           });
 
@@ -2489,6 +2498,59 @@ export default function Home() {
           XLSX.writeFile(wb, `DayWise_Purchase_${reportDate || 'All'}_to_${reportEndDate || 'All'}.xlsx`);
         };
 
+        const rojmedFilteredRows = reportPurchaseList.filter((item) => {
+          if (reportPaymentFilter === 'cheque') return item.chequeAmount > 0;
+          if (reportPaymentFilter === 'cash') return item.cashAmount > 0;
+          if (reportPaymentFilter === 'baki') return item.bakiAmount > 0;
+          return true;
+        });
+
+        const handleExportRojmedExcel = async () => {
+          if (rojmedFilteredRows.length === 0) {
+            alert("એક્સપોર્ટ કરવા માટે કોઈ એન્ટ્રી નથી.");
+            return;
+          }
+          const XLSX = await import("xlsx");
+          const rows = rojmedFilteredRows.map((item, idx) => ({
+            "ક્રમ": idx + 1,
+            "તારીખ": item.dateDMY,
+            "વાઉચર નં.": `#${item.voucherId}`,
+            "પ્રકાર": item.purchaseType === 'APMC' ? 'APMC' : 'Direct',
+            "ખેડૂતનું નામ": item.farmerName || '',
+            "ગામ": item.villageName || '',
+            "કિલો": item.finalWeight,
+            "ભાવ (₹/૨૦kg)": Number(item.purchaseRate) || 0,
+            "કુલ રૂપિયા (₹)": item.finalAmount,
+            "ચેક પેમેન્ટ (₹)": item.chequeAmount,
+            "ચેક નં.": item.chequeNumber || '',
+            "રોકડ પેમેન્ટ (₹)": item.cashAmount,
+            "બાકી (₹)": item.bakiAmount,
+          }));
+          rows.push({
+            "ક્રમ": "",
+            "તારીખ": "કુલ",
+            "વાઉચર નં.": `${rojmedFilteredRows.length} બિલ`,
+            "પ્રકાર": "",
+            "ખેડૂતનું નામ": "",
+            "ગામ": "",
+            "કિલો": rojmedFilteredRows.reduce((s, x) => s + x.finalWeight, 0),
+            "ભાવ (₹/૨૦kg)": Number(reportDalo),
+            "કુલ રૂપિયા (₹)": rojmedFilteredRows.reduce((s, x) => s + x.finalAmount, 0),
+            "ચેક પેમેન્ટ (₹)": rojmedFilteredRows.reduce((s, x) => s + x.chequeAmount, 0),
+            "ચેક નં.": "",
+            "રોકડ પેમેન્ટ (₹)": rojmedFilteredRows.reduce((s, x) => s + x.cashAmount, 0),
+            "બાકી (₹)": rojmedFilteredRows.reduce((s, x) => s + x.bakiAmount, 0),
+          });
+          const ws = XLSX.utils.json_to_sheet(rows);
+          ws['!cols'] = [
+            { wch: 6 }, { wch: 12 }, { wch: 11 }, { wch: 8 }, { wch: 24 }, { wch: 14 },
+            { wch: 10 }, { wch: 13 }, { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 15 }, { wch: 12 }
+          ];
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, "Dainik Rojmed");
+          XLSX.writeFile(wb, `Dainik_Rojmed_${reportDate || 'All'}.xlsx`);
+        };
+
         const handlePrintReport = () => {
           const style = document.createElement('style');
           style.id = 'report-print-style';
@@ -2600,7 +2662,7 @@ export default function Home() {
                   <p style={{ color: "var(--text-muted)", margin: "2px 0 0 0", fontSize: "0.82rem" }}>
                     {reportSubTab === "daywise"
                       ? "કઈ તારીખે કેટલા કિલો ખરીદી અને કેટલા રૂપિયા થયા — તારીખ પર ક્લિક કરવાથી તે દિવસનું રોજમેળ ખૂલશે"
-                      : "દેશીનામા પદ્ધતિ: જમા પક્ષ (બેંક / રોકડ / બાકી) ⟷ ઉધાર પક્ષ (મગફળી ખરીદી)"}
+                      : "તારીખ, વાઉચર નં., ખેડૂતનું નામ, કિલો, ભાવ, કુલ રૂપિયા, ચેક અને રોકડ પેમેન્ટ રજીસ્ટર"}
                   </p>
                 </div>
 
@@ -2640,15 +2702,26 @@ export default function Home() {
                       <Download size={15} /> Excel (XLS)
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={handleShareReportWhatsApp}
-                      className="btn btn-outline"
-                      style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.8rem", fontSize: "0.85rem", borderColor: "#059669", color: "#059669" }}
-                      title="WhatsApp પર શેર કરો"
-                    >
-                      <Share2 size={15} /> WhatsApp શેર
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleExportRojmedExcel}
+                        className="btn btn-outline"
+                        style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.8rem", fontSize: "0.85rem", borderColor: "#059669", color: "#059669" }}
+                        title="Excel ડાઉનલોડ કરો"
+                      >
+                        <Download size={15} /> Excel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleShareReportWhatsApp}
+                        className="btn btn-outline"
+                        style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.8rem", fontSize: "0.85rem", borderColor: "#059669", color: "#059669" }}
+                        title="WhatsApp પર શેર કરો"
+                      >
+                        <Share2 size={15} /> WhatsApp
+                      </button>
+                    </>
                   )}
 
                   <button
@@ -2899,233 +2972,131 @@ export default function Home() {
                   </div>
                 </div>
               ) : (
-                <>
-                  {/* 2 EQUAL HALVES: LEFT 4-COL JAMA, RIGHT 4-COL UDHAR */}
-                  <div className="chopdo-grid">
-                    
-                    {/* LEFT HALF (4 EQUAL COLUMNS): 🟢 જમા પક્ષ */}
-                    <div className="chopdo-col-jama">
-                      <div className="chopdo-subhead">
-                        <span style={{ color: "#166534" }}>॥ જમા પક્ષ (Jama) ॥</span>
-                        <span style={{ fontSize: "0.78rem", background: "#f1f5f9", padding: "2px 8px", borderRadius: "12px", border: "1px solid #cbd5e1", color: "#334155" }}>
-                          {chequeList.length + cashList.length + bakiList.length} એન્ટ્રી
-                        </span>
-                      </div>
+                <div style={{ padding: "0.75rem", background: "#ffffff" }}>
+                  {/* MODERN SINGLE-LINE ROJMED TABLE */}
+                  {(() => {
+                    const rowWtSum = rojmedFilteredRows.reduce((s, r) => s + r.finalWeight, 0);
+                    const rowAmtSum = rojmedFilteredRows.reduce((s, r) => s + r.finalAmount, 0);
+                    const rowChqSum = rojmedFilteredRows.reduce((s, r) => s + r.chequeAmount, 0);
+                    const rowCashSum = rojmedFilteredRows.reduce((s, r) => s + r.cashAmount, 0);
+                    const rowBakiSum = rojmedFilteredRows.reduce((s, r) => s + r.bakiAmount, 0);
+                    const rowDalo = rowWtSum > 0 ? ((rowAmtSum / rowWtSum) * 20).toFixed(2) : "0.00";
 
-                      {/* 4-COLUMN SUB-HEADER */}
-                      <div className="chopdo-col-header-4">
-                        <div>ખાતા ટોટલ</div>
-                        <div style={{ textAlign: "right", paddingRight: "0.45rem" }}>પેટા રકમ</div>
-                        <div style={{ gridColumn: "3 / 5", paddingLeft: "0.4rem" }}>ખાતું / વિગત</div>
-                      </div>
-
-                      <div className="chopdo-side-body">
-                        {/* 1. BANK CHEQUE HEAD + SUB-ENTRIES */}
-                        {(reportPaymentFilter === 'all' || reportPaymentFilter === 'cheque') && chequeList.length > 0 && (
-                          <div>
-                            <div className="chopdo-row-4col chopdo-head-row" style={{ borderLeftColor: "#1d4ed8" }}>
-                              <div className="chopdo-head-amt" style={{ color: "#1d4ed8" }}>
-                                ₹{reportTotalChequePaid.toLocaleString('en-IN')}
-                              </div>
-                              <div className="chopdo-head-title" style={{ color: "#1e3a8a" }}>
-                                <span>🏦 શ્રી {primaryBankName} ખાતે</span>
-                                <span style={{ fontSize: "0.72rem", fontWeight: "700", color: "#3b82f6" }}>({chequeList.length} ચેક)</span>
-                              </div>
-                            </div>
-
-                            {chequeList.map((item, idx) => (
-                              <div key={idx} className="chopdo-row-4col chopdo-sub-row">
-                                <div className="chopdo-sub-amt" style={{ color: "#1d4ed8" }}>
-                                  ₹{item.amount.toLocaleString('en-IN')}
-                                </div>
-                                <div className="chopdo-sub-desc">
-                                  ચેક નં: <strong>{item.chequeNumber || '—'}</strong>
-                                  {item.chequeDate && <span> • તા: {item.chequeDate.split('-').reverse().join('/')}</span>}
-                                  <span style={{ color: "#64748b" }}> (#{item.voucherId})</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* 2. CASH HEAD + SUB-ENTRIES */}
-                        {(reportPaymentFilter === 'all' || reportPaymentFilter === 'cash') && cashList.length > 0 && (
-                          <div>
-                            {chequeList.length > 0 && reportPaymentFilter === 'all' && <div className="chopdo-head-divider" />}
-                            <div className="chopdo-row-4col chopdo-head-row" style={{ borderLeftColor: "#059669" }}>
-                              <div className="chopdo-head-amt" style={{ color: "#059669" }}>
-                                ₹{reportTotalCashPaid.toLocaleString('en-IN')}
-                              </div>
-                              <div className="chopdo-head-title" style={{ color: "#065f46" }}>
-                                <span>💵 શ્રી રોકડ ખાતે</span>
-                                <span style={{ fontSize: "0.72rem", fontWeight: "700", color: "#10b981" }}>({cashList.length} એન્ટ્રી)</span>
-                              </div>
-                            </div>
-
-                            {cashList.map((item, idx) => (
-                              <div key={idx} className="chopdo-row-4col chopdo-sub-row">
-                                <div className="chopdo-sub-amt" style={{ color: "#059669" }}>
-                                  ₹{item.amount.toLocaleString('en-IN')}
-                                </div>
-                                <div className="chopdo-sub-desc">
-                                  રોકડ ચૂકવણી <span style={{ color: "#64748b" }}>(બિલ #{item.voucherId})</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* 3. BAKI PARTIES: ONLY IF UNPAID PARTIES EXIST */}
-                        {bakiList.length > 0 && (reportPaymentFilter === 'all' || reportPaymentFilter === 'baki') && (
-                          <div>
-                            {(chequeList.length > 0 || cashList.length > 0) && reportPaymentFilter === 'all' && <div className="chopdo-head-divider" />}
-                            {bakiList.map((item, idx) => (
-                              <div key={idx} className="chopdo-row-4col chopdo-head-row" style={{ background: "#fef2f2", borderLeftColor: "#dc2626" }}>
-                                <div className="chopdo-head-amt" style={{ color: "#dc2626" }}>
-                                  ₹{item.amount.toLocaleString('en-IN')}
-                                </div>
-                                <div className="chopdo-head-title" style={{ color: "#991b1b" }}>
-                                  <span>
-                                    શ્રી {item.farmerName} ખાતે જમા
-                                    {item.villageName && <span style={{ fontWeight: "normal", fontSize: "0.75rem", color: "#7f1d1d" }}> ({item.villageName})</span>}
-                                    <span style={{ fontWeight: "normal", fontSize: "0.75rem", color: "#64748b" }}> #{item.voucherId}</span>
-                                  </span>
-                                  {role === 'admin' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleQuickPayBaki(item)}
-                                      className="btn btn-outline hide-on-print"
-                                      style={{ padding: "1px 6px", fontSize: "0.68rem", borderColor: "#dc2626", color: "#dc2626" }}
-                                      title="પેમેન્ટ કરો"
-                                    >
-                                      ચૂકવો
-                                    </button>
+                    return (
+                      <>
+                        <div className="table-responsive" style={{ overflowX: "auto" }}>
+                          <table className="chopdo-table" style={{ width: "100%", borderCollapse: "collapse", background: "#fff", fontSize: "0.85rem" }}>
+                            <thead>
+                              <tr style={{ background: "#f1f5f9", borderBottom: "2px solid #1e293b" }}>
+                                <th style={{ textAlign: "center", width: "36px" }}>#</th>
+                                <th style={{ whiteSpace: "nowrap" }}>તારીખ</th>
+                                <th style={{ whiteSpace: "nowrap" }}>વાઉચર નં.</th>
+                                <th>ખેડૂતનું નામ</th>
+                                <th style={{ textAlign: "right", whiteSpace: "nowrap" }}>કિલો</th>
+                                <th style={{ textAlign: "right", whiteSpace: "nowrap" }}>ભાવ</th>
+                                <th style={{ textAlign: "right", whiteSpace: "nowrap" }}>રૂપિયા (₹)</th>
+                                <th style={{ textAlign: "right", whiteSpace: "nowrap" }}>ચેક પેમેન્ટ (₹)</th>
+                                <th style={{ textAlign: "right", whiteSpace: "nowrap" }}>રોકડ પેમેન્ટ (₹)</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rojmedFilteredRows.length === 0 ? (
+                                <tr>
+                                  <td colSpan={9} style={{ textAlign: "center", padding: "2rem", color: "#64748b" }}>
+                                    આ ફિલ્ટરમાં કોઈ એન્ટ્રી મળી નથી.
+                                  </td>
+                                </tr>
+                              ) : (
+                                rojmedFilteredRows.map((item, idx) => (
+                                  <tr key={item.id || idx} style={{ borderBottom: "1px solid #e2e8f0", background: item.bakiAmount > 0 ? "#fff5f5" : idx % 2 === 1 ? "#f8fafc" : "#ffffff" }}>
+                                    <td style={{ textAlign: "center", color: "#64748b", fontWeight: "600" }}>{idx + 1}</td>
+                                    <td style={{ whiteSpace: "nowrap", fontSize: "0.82rem", color: "#334155" }}>{item.dateDMY}</td>
+                                    <td style={{ whiteSpace: "nowrap" }}>
+                                      <strong style={{ color: "#0f172a" }}>#{item.voucherId}</strong>
+                                      <span style={{ marginLeft: "5px", fontSize: "0.68rem", padding: "1px 5px", borderRadius: "4px", background: item.purchaseType === 'APMC' ? '#e0f2fe' : '#fef3c7', color: item.purchaseType === 'APMC' ? '#0369a1' : '#b45309', fontWeight: "700" }}>
+                                        {item.purchaseType === 'APMC' ? 'APMC' : 'Dir'}
+                                      </span>
+                                    </td>
+                                    <td style={{ fontWeight: "700", color: "#0f172a" }}>
+                                      {item.farmerName}
+                                      {item.villageName && <span style={{ fontWeight: "normal", fontSize: "0.75rem", color: "#64748b" }}> ({item.villageName})</span>}
+                                    </td>
+                                    <td style={{ textAlign: "right", fontWeight: "800", color: "#15803d", whiteSpace: "nowrap" }}>
+                                      {item.finalWeight.toLocaleString('en-IN')}
+                                    </td>
+                                    <td style={{ textAlign: "right", fontWeight: "600", color: "#475569", whiteSpace: "nowrap" }}>
+                                      {Number(item.purchaseRate) > 0 ? Number(item.purchaseRate).toFixed(0) : '—'}
+                                    </td>
+                                    <td style={{ textAlign: "right", fontWeight: "800", color: "#0f172a", whiteSpace: "nowrap" }}>
+                                      ₹{item.finalAmount.toLocaleString('en-IN')}
+                                    </td>
+                                    <td style={{ textAlign: "right", whiteSpace: "nowrap", color: "#1d4ed8", fontWeight: item.chequeAmount > 0 ? "700" : "400" }}>
+                                      {item.chequeAmount > 0 ? (
+                                        <>
+                                          ₹{item.chequeAmount.toLocaleString('en-IN')}
+                                          {item.chequeNumber && <span style={{ fontSize: "0.7rem", color: "#64748b", marginLeft: "4px" }}>(#{item.chequeNumber})</span>}
+                                        </>
+                                      ) : '—'}
+                                    </td>
+                                    <td style={{ textAlign: "right", whiteSpace: "nowrap", color: "#059669", fontWeight: item.cashAmount > 0 ? "700" : "400" }}>
+                                      {item.cashAmount > 0 ? `₹${item.cashAmount.toLocaleString('en-IN')}` : '—'}
+                                      {item.bakiAmount > 0 && (
+                                        <span style={{ marginLeft: "5px", fontSize: "0.72rem", color: "#dc2626", fontWeight: "800", background: "#fee2e2", padding: "1px 5px", borderRadius: "4px" }}>
+                                          બાકી ₹{item.bakiAmount.toLocaleString('en-IN')}
+                                        </span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                            <tfoot>
+                              <tr style={{ background: "#fef9c3", fontWeight: "900", borderTop: "2px solid #1e293b" }}>
+                                <td colSpan={4} style={{ textAlign: "right" }}>કુલ ({rojmedFilteredRows.length} બિલ):</td>
+                                <td style={{ textAlign: "right", color: "#15803d", whiteSpace: "nowrap" }}>
+                                  {rowWtSum.toLocaleString('en-IN')} kg
+                                  <div style={{ fontSize: "0.7rem", color: "#475569" }}>({(rowWtSum / 20).toFixed(1)} મણ)</div>
+                                </td>
+                                <td style={{ textAlign: "right", color: "#b45309", whiteSpace: "nowrap" }}>₹{rowDalo}</td>
+                                <td style={{ textAlign: "right", color: "#b91c1c", whiteSpace: "nowrap", fontSize: "0.98rem" }}>₹{rowAmtSum.toLocaleString('en-IN')}</td>
+                                <td style={{ textAlign: "right", color: "#1d4ed8", whiteSpace: "nowrap" }}>₹{rowChqSum.toLocaleString('en-IN')}</td>
+                                <td style={{ textAlign: "right", color: "#059669", whiteSpace: "nowrap" }}>
+                                  ₹{rowCashSum.toLocaleString('en-IN')}
+                                  {rowBakiSum > 0 && (
+                                    <div style={{ fontSize: "0.72rem", color: "#dc2626" }}>બાકી: ₹{rowBakiSum.toLocaleString('en-IN')}</div>
                                   )}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {bakiList.length === 0 && reportPaymentFilter === 'baki' && (
-                          <div style={{ padding: "1rem", textAlign: "center", color: "#166534", background: "#f0fdf4", margin: "0.5rem" }}>
-                            ✅ કોઈ બાકી નથી (તમામ પેમેન્ટ પૂર્ણ ચૂકતે).
-                          </div>
-                        )}
-                      </div>
-
-                      {/* LEFT HALF FOOTER (ALIGNED TO 4-COL) */}
-                      <div className="chopdo-col-footer" style={{ padding: "0.45rem 0.35rem" }}>
-                        <div className="chopdo-row-4col">
-                          <div style={{ fontSize: "0.95rem", fontWeight: "900", color: "#166534", textDecoration: "underline", textDecorationStyle: "double" }}>
-                            ₹{totalJamaAmount.toLocaleString('en-IN')}
-                          </div>
-                          <div style={{ gridColumn: "2 / 5", textAlign: "right", fontSize: "0.88rem", color: "#166534" }}>
-                            કુલ જમા રકમ
-                            <div style={{ fontSize: "0.72rem", fontWeight: "600", color: "var(--text-muted)" }}>
-                              ચેક: ₹{reportTotalChequePaid.toLocaleString('en-IN')} | રોકડ: ₹{reportTotalCashPaid.toLocaleString('en-IN')}
-                              {reportTotalBakiAmount > 0 ? ` | બાકી: ₹${reportTotalBakiAmount.toLocaleString('en-IN')}` : ''}
-                            </div>
-                          </div>
+                                </td>
+                              </tr>
+                            </tfoot>
+                          </table>
                         </div>
-                      </div>
-                    </div>
 
-                    {/* RIGHT HALF (4 EQUAL COLUMNS): 🔴 ઉધાર પક્ષ */}
-                    <div className="chopdo-col-udhar">
-                      <div className="chopdo-subhead">
-                        <span style={{ color: "#b91c1c" }}>॥ ઉધાર પક્ષ (Udhar) ॥</span>
-                        <span style={{ fontSize: "0.78rem", background: "#f1f5f9", padding: "2px 8px", borderRadius: "12px", border: "1px solid #cbd5e1", color: "#334155" }}>
-                          {reportPurchaseList.length} એન્ટ્રી
-                        </span>
-                      </div>
-
-                      {/* 4-COLUMN SUB-HEADER */}
-                      <div className="chopdo-col-header-4">
-                        <div>ખાતા ટોટલ</div>
-                        <div style={{ textAlign: "right", paddingRight: "0.45rem" }}>પેટા રકમ</div>
-                        <div style={{ gridColumn: "3 / 5", paddingLeft: "0.4rem" }}>ખાતું / વજન વિગત</div>
-                      </div>
-
-                      <div className="chopdo-side-body">
-                        {/* MAGFALI PURCHASE HEAD + SUB-ENTRIES */}
-                        <div>
-                          <div className="chopdo-row-4col chopdo-head-row" style={{ borderLeftColor: "#b91c1c" }}>
-                            <div className="chopdo-head-amt" style={{ color: "#b91c1c" }}>
-                              ₹{reportTotalPurchaseAmount.toLocaleString('en-IN')}
-                            </div>
-                            <div className="chopdo-head-title" style={{ color: "#991b1b" }}>
-                              <span>🌾 શ્રી મગફળી ખરીદ ખાતે</span>
-                              <span style={{ fontSize: "0.72rem", fontWeight: "700", color: "#15803d" }}>
-                                {Math.floor(reportTotalWeight)} kg
+                        {/* SUMMARY BAR */}
+                        <div className="chopdo-talo-bar" style={{ marginTop: "0.75rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", fontSize: "0.86rem" }}>
+                            <span>🌾 કુલ ખરીદી: <strong>₹{rowAmtSum.toLocaleString('en-IN')}</strong></span>
+                            <span style={{ color: "#1d4ed8" }}>🏦 ચેક: <strong>₹{rowChqSum.toLocaleString('en-IN')}</strong></span>
+                            <span style={{ color: "#059669" }}>💵 રોકડ: <strong>₹{rowCashSum.toLocaleString('en-IN')}</strong></span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                            <span style={{ background: "#fef3c7", color: "#b45309", padding: "2px 8px", borderRadius: "8px", fontWeight: "800", fontSize: "0.82rem", border: "1px solid #fde68a" }}>
+                              સરેરાશ દળો: ₹{rowDalo}/૨૦kg
+                            </span>
+                            {rowBakiSum > 0 ? (
+                              <span style={{ padding: "2px 8px", background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: "12px", color: "#dc2626", fontWeight: "bold", fontSize: "0.8rem" }}>
+                                ⚠️ બાકી: ₹{rowBakiSum.toLocaleString('en-IN')}
                               </span>
-                            </div>
-                          </div>
-
-                          {reportPurchaseList.map((item, idx) => (
-                            <div key={idx} className="chopdo-row-4col chopdo-sub-row">
-                              <div className="chopdo-sub-amt" style={{ color: "#b91c1c" }}>
-                                ₹{item.finalAmount.toLocaleString('en-IN')}
-                              </div>
-                              <div className="chopdo-sub-desc">
-                                <strong style={{ color: "#15803d" }}>{Math.floor(item.finalWeight)} kg</strong>
-                                <span style={{ color: "#64748b" }}> ({(Math.floor(item.finalWeight)/20).toFixed(1)} મણ)</span>
-                                {' '}• #{item.voucherId}{' '}
-                                <span style={{ fontSize: "0.68rem", padding: "0px 4px", borderRadius: "3px", background: item.purchaseType === 'APMC' ? '#e0f2fe' : '#fef3c7', color: item.purchaseType === 'APMC' ? '#0369a1' : '#b45309', fontWeight: "bold" }}>
-                                  {item.purchaseType === 'APMC' ? 'APMC' : 'Direct'}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* RIGHT HALF FOOTER (ALIGNED TO 4-COL + DALO) */}
-                      <div className="chopdo-col-footer" style={{ padding: "0.45rem 0.35rem" }}>
-                        <div className="chopdo-row-4col">
-                          <div style={{ fontSize: "0.95rem", fontWeight: "900", color: "#b91c1c", textDecoration: "underline", textDecorationStyle: "double" }}>
-                            ₹{reportTotalPurchaseAmount.toLocaleString('en-IN')}
-                          </div>
-                          <div style={{ gridColumn: "2 / 5", textAlign: "right", fontSize: "0.88rem", color: "#b91c1c" }}>
-                            <span>કુલ ઉધાર રકમ</span>
-                            <div style={{ fontSize: "0.76rem", fontWeight: "700", color: "#15803d", marginTop: "1px" }}>
-                              વજન: {Math.floor(reportTotalWeight)} KG ({(Math.floor(reportTotalWeight)/20).toFixed(1)} મણ) &nbsp;|&nbsp;
-                              <span style={{ background: "#fef3c7", color: "#b45309", padding: "0px 5px", borderRadius: "4px", border: "1px solid #fde68a" }}>
-                                દળો: ₹{reportDalo}/૨૦kg
+                            ) : (
+                              <span style={{ padding: "2px 8px", background: "#dcfce7", border: "1px solid #86efac", borderRadius: "12px", color: "#166534", fontWeight: "bold", fontSize: "0.8rem" }}>
+                                ✅ તમામ પેમેન્ટ પૂર્ણ
                               </span>
-                            </div>
+                            )}
                           </div>
                         </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* BOTTOM TALO (દેશીનામા મેળ / RECONCILIATION) */}
-                  <div className="chopdo-talo-bar">
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <span style={{ fontWeight: "800", color: "#166534", fontSize: "0.95rem" }}>
-                        ✓ મેળ સરભર છે:
-                      </span>
-                      <span style={{ fontSize: "0.88rem", color: "#1e293b" }}>
-                        જમા: <strong>₹{totalJamaAmount.toLocaleString('en-IN')}</strong> = ઉધાર: <strong>₹{reportTotalPurchaseAmount.toLocaleString('en-IN')}</strong>
-                      </span>
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <span style={{ background: "#fef3c7", color: "#b45309", padding: "2px 8px", borderRadius: "8px", fontWeight: "800", fontSize: "0.82rem", border: "1px solid #fde68a" }}>
-                        સરેરાશ દળો: ₹{reportDalo}/૨૦kg
-                      </span>
-                      {reportTotalBakiAmount > 0 ? (
-                        <span style={{ padding: "2px 8px", background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: "12px", color: "#dc2626", fontWeight: "bold", fontSize: "0.8rem" }}>
-                          ⚠️ {bakiList.length} પાર્ટીનું પેમેન્ટ બાકી (₹{reportTotalBakiAmount.toLocaleString('en-IN')})
-                        </span>
-                      ) : (
-                        <span style={{ padding: "2px 8px", background: "#dcfce7", border: "1px solid #86efac", borderRadius: "12px", color: "#166534", fontWeight: "bold", fontSize: "0.8rem" }}>
-                          ✅ તમામ પેમેન્ટ પૂર્ણ
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </>
+                      </>
+                    );
+                  })()}
+                </div>
               )}
             </div>
           </div>
