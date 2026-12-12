@@ -2351,6 +2351,32 @@ export default function Home() {
           reportTotalBakiAmount += bakiAmt;
 
           // 1. ખરીદી એન્ટ્રી (Modern Rojmed Row)
+          let rateDisplay = '';
+          let rateNumeric = parseFloat(entry.purchaseRate) || 0;
+          try {
+            const parsedItems = entry.itemsJSON
+              ? (typeof entry.itemsJSON === 'string' ? JSON.parse(entry.itemsJSON) : entry.itemsJSON)
+              : [];
+            if (Array.isArray(parsedItems) && parsedItems.length > 0) {
+              const rates = parsedItems.map(it => parseFloat(it.purchaseRate) || 0).filter(r => r > 0);
+              if (rates.length === 1) {
+                rateNumeric = rates[0];
+                rateDisplay = Number(rates[0]).toFixed(0);
+              } else if (rates.length > 1) {
+                const uniqueRates = Array.from(new Set(rates.map(r => Number(r).toFixed(0))));
+                rateDisplay = uniqueRates.join(' / ');
+                rateNumeric = finalWt > 0 ? Number(((finalAmt / finalWt) * 20).toFixed(2)) : rates[0];
+              }
+            }
+          } catch {}
+          if (!rateDisplay && rateNumeric > 0) {
+            rateDisplay = Number(rateNumeric).toFixed(0);
+          }
+          if (!rateDisplay && finalWt > 0 && finalAmt > 0) {
+            rateNumeric = Number(((finalAmt / finalWt) * 20).toFixed(2));
+            rateDisplay = Number(rateNumeric).toFixed(0);
+          }
+
           reportPurchaseList.push({
             id: entry.id || entry.voucherId,
             voucherId: entry.voucherId,
@@ -2364,7 +2390,8 @@ export default function Home() {
             mobileNumber: entry.mobileNumber,
             variety: entry.variety,
             finalWeight: finalWt,
-            purchaseRate: entry.purchaseRate,
+            purchaseRate: rateNumeric,
+            rateDisplay,
             finalAmount: finalAmt,
             cashAmount: cashAmt,
             chequeAmount: chequeAmt,
@@ -3025,7 +3052,7 @@ export default function Home() {
                                       {item.finalWeight.toLocaleString('en-IN')}
                                     </td>
                                     <td style={{ textAlign: "right", fontWeight: "600", color: "#475569", whiteSpace: "nowrap" }}>
-                                      {Number(item.purchaseRate) > 0 ? Number(item.purchaseRate).toFixed(0) : '—'}
+                                      {item.rateDisplay || '—'}
                                     </td>
                                     <td style={{ textAlign: "right", fontWeight: "800", color: "#0f172a", whiteSpace: "nowrap" }}>
                                       ₹{item.finalAmount.toLocaleString('en-IN')}
