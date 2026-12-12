@@ -311,6 +311,70 @@ export default function Home() {
     setActiveTab("payment");
   };
 
+  const handlePrintVoucher = () => {
+    const existing = document.getElementById('voucher-print-style');
+    if (existing) existing.remove();
+    const style = document.createElement('style');
+    style.id = 'voucher-print-style';
+    style.innerHTML = `
+      @page {
+        size: A5 portrait !important;
+        margin: 5mm !important;
+      }
+      @media print {
+        html, body, .app-container, .main-content, .modal-overlay {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          height: auto !important;
+          min-height: 0 !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          position: static !important;
+          display: block !important;
+          overflow: visible !important;
+          background: #ffffff !important;
+        }
+        body * { visibility: hidden !important; }
+        #invoice-print-area, #invoice-print-area * { visibility: visible !important; }
+        #invoice-print-area {
+          position: absolute !important;
+          left: 0 !important;
+          top: 0 !important;
+          width: 138mm !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          border: none !important;
+          box-shadow: none !important;
+          background: #ffffff !important;
+        }
+        .print-area {
+          width: 100% !important;
+          max-width: 100% !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          display: block !important;
+        }
+        .print-direct-container, .print-apmc-container {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          margin: 0 !important;
+          box-sizing: border-box !important;
+        }
+        .hide-on-print { display: none !important; }
+      }
+    `;
+    document.head.appendChild(style);
+    window.print();
+    setTimeout(() => {
+      const el = document.getElementById('voucher-print-style');
+      if (el) el.remove();
+    }, 1500);
+  };
+
   const handlePrintPaymentReceipt = () => {
     const style = document.createElement('style');
     style.id = 'payment-print-style';
@@ -3913,7 +3977,7 @@ export default function Home() {
             {lastSavedData.purchaseType === 'Direct' && directBillFormat === 'modern' ? (
 
             <div className="w-full print-area block" style={{ padding: "0.5rem", width: "100%", display: "flex", justifyContent: "center", marginBottom: "0" }}>
-              <div className="w-full max-w-[13.2cm] mx-auto bg-white text-black border border-gray-300 shadow-md p-3 sm:p-4 rounded-lg print:border-[1.5px] print:border-black print:shadow-none print:p-2 print:rounded-none print-font print-direct-container" style={{ fontFamily: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif', width: "13.2cm", boxSizing: 'border-box' }}>
+              <div className="w-full max-w-[13.6cm] mx-auto bg-white text-black border border-gray-300 shadow-md p-3 sm:p-4 rounded-lg print:border-[1.5px] print:border-black print:shadow-none print:p-2 print:rounded-none print-font print-direct-container" style={{ fontFamily: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif', width: "100%", maxWidth: "13.6cm", boxSizing: 'border-box' }}>
                 <div>
                   <header className="flex items-start justify-between border-b-2 border-black pb-2">
                     <div>
@@ -3964,7 +4028,7 @@ export default function Home() {
                             else if (lastSavedData.items) items = lastSavedData.items;
                           } catch(e) {}
                           
-                          const minRows = 7;
+                          const minRows = 6;
                           const rows = [...items];
                           while (rows.length < minRows) rows.push(null);
 
@@ -4032,7 +4096,7 @@ export default function Home() {
                   </section>
                 </div>
 
-                <footer className="grid grid-cols-2 gap-8 text-xs pb-1 pt-6" style={{ marginTop: '20px' }}>
+                <footer className="grid grid-cols-2 gap-8 text-xs pb-1 pt-4" style={{ marginTop: '12px' }}>
                   <div className="border-t border-black pt-1.5 text-center text-neutral-800 font-bold">Farmer's Signature<br/>(વેચનારની સહી)</div>
                   <div className="border-t border-black pt-1.5 text-center text-neutral-800 font-bold">For {voucherSettings.firmName || "Darshan seeds industries"}<br/>(ખરીદનારની સહી)</div>
                 </footer>
@@ -4040,7 +4104,7 @@ export default function Home() {
             </div>
 ) : ((() => {
   const renderClassicBill = (copyLabel, extraClass = "") => (
-    <div style={{ width: "13.2cm", minHeight: "auto", height: "auto", boxSizing: "border-box", margin: "0 auto", padding: "0.2cm 0.4cm", backgroundColor: "#fff", color: "#000", fontFamily: "sans-serif", position: "relative", overflow: "visible" }} className={`print-apmc-container ${extraClass}`}>
+    <div style={{ width: "100%", maxWidth: "13.6cm", minHeight: "auto", height: "auto", boxSizing: "border-box", margin: "0 auto", padding: "0.2cm 0.35cm", backgroundColor: "#fff", color: "#000", fontFamily: "sans-serif", position: "relative", overflow: "visible" }} className={`print-apmc-container ${extraClass}`}>
               {/* Header Section */}
               {lastSavedData.purchaseType === 'Direct' ? (
                 <>
@@ -4311,7 +4375,7 @@ export default function Home() {
               >
                 <Share2 size={18} /> {isGeneratingPdf ? "PDF બની રહી છે..." : "WhatsApp (PDF)"}
               </button>
-              <button type="button" onClick={() => window.print()} className="btn btn-primary" style={{ flex: 1 }}><Printer size={18} /> પ્રિન્ટ (A5)</button>
+              <button type="button" onClick={handlePrintVoucher} className="btn btn-primary" style={{ flex: 1 }}><Printer size={18} /> પ્રિન્ટ (A5)</button>
               </div>
 
               {/* REMOTE PRINT TO OFFICE PC / RIPAL'S PC */}
