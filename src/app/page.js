@@ -4439,9 +4439,9 @@ export default function Home() {
                 className="btn"
                 style={{ flex: 1, background: "#25D366", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
               >
-                <Share2 size={18} /> {isGeneratingPdf ? "PDF બની રહી છે..." : "WhatsApp (PDF)"}
+                <Share2 size={18} /> {isGeneratingPdf ? "PDF બની રહી છે..." : "WhatsApp"}
               </button>
-              <button type="button" disabled={isPrintingPdf} onClick={handlePrintVoucher} className="btn btn-primary" style={{ flex: 1 }}><Printer size={18} /> {isPrintingPdf ? "તૈયાર થઈ રહ્યું છે..." : "પ્રિન્ટ (A5)"}</button>
+              <button type="button" disabled={isPrintingPdf} onClick={handlePrintVoucher} className="btn btn-primary" style={{ flex: 1 }}><Printer size={18} /> {isPrintingPdf ? "તૈયાર થઈ રહ્યું છે..." : "પ્રિન્ટ"}</button>
               </div>
 
               {/* REMOTE PRINT TO OFFICE PC / RIPAL'S PC */}
@@ -4716,7 +4716,7 @@ export default function Home() {
                 className="btn"
                 style={{ flex: 1, padding: "0.65rem", background: "#25D366", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
               >
-                <Share2 size={16} /> {isGeneratingPdf ? "PDF..." : "WhatsApp (PDF)"}
+                <Share2 size={16} /> {isGeneratingPdf ? "PDF..." : "WhatsApp"}
               </button>
 
               <button
