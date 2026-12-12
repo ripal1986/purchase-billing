@@ -311,68 +311,137 @@ export default function Home() {
     setActiveTab("payment");
   };
 
-  const handlePrintVoucher = () => {
-    const existing = document.getElementById('voucher-print-style');
-    if (existing) existing.remove();
-    const style = document.createElement('style');
-    style.id = 'voucher-print-style';
-    style.innerHTML = `
-      @page {
-        size: A5 portrait !important;
-        margin: 5mm !important;
-      }
-      @media print {
-        html, body, .app-container, .main-content, .modal-overlay {
-          width: 100% !important;
-          max-width: 100% !important;
-          min-width: 0 !important;
-          height: auto !important;
-          min-height: 0 !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          position: static !important;
-          display: block !important;
-          overflow: visible !important;
-          background: #ffffff !important;
-        }
-        body * { visibility: hidden !important; }
-        #invoice-print-area, #invoice-print-area * { visibility: visible !important; }
-        #invoice-print-area {
-          position: absolute !important;
-          left: 0 !important;
-          top: 0 !important;
-          width: 138mm !important;
-          max-width: 100% !important;
-          min-width: 0 !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          border: none !important;
-          box-shadow: none !important;
-          background: #ffffff !important;
-        }
-        .print-area {
-          width: 100% !important;
-          max-width: 100% !important;
-          padding: 0 !important;
-          margin: 0 !important;
-          display: block !important;
-        }
-        .print-direct-container, .print-apmc-container {
-          width: 100% !important;
-          max-width: 100% !important;
-          min-width: 0 !important;
-          margin: 0 !important;
-          box-sizing: border-box !important;
-        }
-        .hide-on-print { display: none !important; }
-      }
-    `;
-    document.head.appendChild(style);
-    window.print();
+  const handlePrintVoucher = async () => {
+    const contentEl = document.getElementById('voucher-print-content');
+    if (!contentEl) {
+      window.print();
+      return;
+    }
+
+    const oldFrame = document.getElementById('voucher-print-iframe');
+    if (oldFrame) oldFrame.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'voucher-print-iframe';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '148mm';
+    iframe.style.height = '210mm';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    const headTags = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .filter(el => el.id !== 'voucher-print-style' && el.id !== 'report-print-style' && el.id !== 'cheque-print-style' && el.id !== 'payment-print-style' && el.id !== 'cheque-register-print-style')
+      .map(el => el.outerHTML)
+      .join('\n');
+
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <base href="${window.location.origin}/" />
+  ${headTags}
+  <style>
+    @page {
+      size: A5 portrait;
+      margin: 5mm;
+    }
+    * {
+      box-sizing: border-box !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+      display: block !important;
+      overflow: visible !important;
+    }
+    .print-area {
+      width: 100% !important;
+      max-width: 100% !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      display: block !important;
+    }
+    .print-direct-container {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+      padding: 3mm 3.5mm !important;
+      border: 1.5px solid #000 !important;
+      border-radius: 4px !important;
+      box-shadow: none !important;
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+    }
+    .print-direct-container h1 {
+      font-size: 14.5pt !important;
+      line-height: 1.15 !important;
+    }
+    .print-apmc-container {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+      padding: 2mm 2.5mm !important;
+      border: 1.5px solid #000 !important;
+      box-shadow: none !important;
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+      font-size: 8.5pt !important;
+    }
+    .print-apmc-container h1 {
+      font-size: 13pt !important;
+    }
+    .print-apmc-container table {
+      width: 100% !important;
+      font-size: 8pt !important;
+    }
+    .apmc-second-copy {
+      display: block !important;
+      page-break-before: always !important;
+      break-before: page !important;
+      page-break-after: avoid !important;
+      break-after: avoid !important;
+    }
+    .hide-on-print {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  ${contentEl.innerHTML}
+</body>
+</html>`);
+    doc.close();
+
+    // Wait for images inside iframe to finish loading before printing
+    const imgs = Array.from(doc.querySelectorAll('img'));
+    await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(res => {
+      img.onload = res;
+      img.onerror = res;
+      setTimeout(res, 1500);
+    })));
+
     setTimeout(() => {
-      const el = document.getElementById('voucher-print-style');
-      if (el) el.remove();
-    }, 1500);
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+      setTimeout(() => {
+        if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 2000);
+    }, 150);
   };
 
   const handlePrintPaymentReceipt = () => {
@@ -3974,6 +4043,7 @@ export default function Home() {
               </div>
             )}
 
+            <div id="voucher-print-content">
             {lastSavedData.purchaseType === 'Direct' && directBillFormat === 'modern' ? (
 
             <div className="w-full print-area block" style={{ padding: "0.5rem", width: "100%", display: "flex", justifyContent: "center", marginBottom: "0" }}>
@@ -4356,7 +4426,9 @@ export default function Home() {
       {lastSavedData.purchaseType !== 'Direct' && renderClassicBill("બજાર સમિતિ નકલ", "apmc-second-copy")}
     </>
   );
-})())}<div className="hide-on-print" style={{ maxWidth: "440px", margin: "0 auto", marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem", borderTop: "2px dashed #cbd5e1", paddingTop: "0.8rem" }}>
+})())}
+            </div>
+            <div className="hide-on-print" style={{ maxWidth: "440px", margin: "0 auto", marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem", borderTop: "2px dashed #cbd5e1", paddingTop: "0.8rem" }}>
               <div style={{ display: "flex", gap: "1rem" }}>
               <button
                 type="button"
