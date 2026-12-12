@@ -120,7 +120,7 @@ export default function Home() {
     directCurrent: 20001,
     bankName: "ICICI Bank",
     firmName: "DARSHAN SEEDS INDUSTRIES",
-    ricohA4DriverA5Mode: false,
+    ricohA4DriverA5Mode: true,
   });
 
   // Entry Form State
