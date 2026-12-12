@@ -1,7 +1,7 @@
 /* eslint-disable */
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { LayoutDashboard, CheckSquare, ShieldCheck, FileText, Save, Camera, Printer, LogOut, Share2, List, PlusCircle, X, Settings, UserCircle, CheckCircle, Clock, Download, RefreshCw, Edit, CreditCard, Search, Building2, ArrowDownLeft, ArrowUpRight, Wallet, Trash2, Monitor } from "lucide-react";
 import "./globals.css";
 
@@ -347,9 +347,9 @@ export default function Home() {
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: pdfFormat });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 5;
-    const maxW = useRicohA4Mode ? 136 : (pageW - margin * 2);
-    const maxH = useRicohA4Mode ? 196 : (pageH - margin * 2);
+    const margin = useRicohA4Mode ? 6 : 5;
+    const maxW = useRicohA4Mode ? 132 : (pageW - margin * 2);
+    const maxH = useRicohA4Mode ? 192 : (pageH - margin * 2);
 
     for (let i = 0; i < elements.length; i++) {
       const targetEl = elements[i];
@@ -456,6 +456,11 @@ export default function Home() {
           clonedRoot.style.position = "static";
           clonedRoot.style.left = "auto";
           clonedRoot.style.top = "auto";
+          clonedRoot.style.margin = "0";
+          clonedRoot.style.marginLeft = "0";
+          clonedRoot.style.marginRight = "0";
+          clonedRoot.style.marginTop = "0";
+          clonedRoot.style.marginBottom = "0";
           if (wasHiddenApmc) {
             clonedRoot.style.display = "block";
           }
@@ -534,6 +539,9 @@ export default function Home() {
     }
   };
 
+  const handlePrintVoucherRef = useRef(null);
+  handlePrintVoucherRef.current = handlePrintVoucher;
+
   const handlePrintPaymentReceipt = () => {
     const style = document.createElement('style');
     style.id = 'payment-print-style';
@@ -605,154 +613,14 @@ export default function Home() {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   const shareElementAsPdfWhatsApp = async (selector, fileName, messageText, mobileNumber = "") => {
-    const targetEl = document.querySelector(selector);
-    if (!targetEl) {
+    const els = Array.from(document.querySelectorAll(selector));
+    if (els.length === 0) {
       alert("બિલ પ્રીવ્યૂ મળ્યું નથી.");
       return;
     }
     setIsGeneratingPdf(true);
     try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import("html2canvas"),
-        import("jspdf"),
-      ]);
-
-      // Convert modern CSS colors (lab/oklch/oklab/color) to guaranteed rgb()/rgba() for html2canvas compatibility
-      const tmpCanvas = document.createElement("canvas");
-      tmpCanvas.width = 1;
-      tmpCanvas.height = 1;
-      const tmpCtx = tmpCanvas.getContext("2d", { willReadFrequently: true });
-      const toSafeColor = (val) => {
-        if (!val || typeof val !== "string") return val;
-        if (!val.includes("lab(") && !val.includes("oklch(") && !val.includes("oklab(") && !val.includes("color(")) {
-          return val;
-        }
-        try {
-          tmpCtx.clearRect(0, 0, 1, 1);
-          tmpCtx.fillStyle = "rgba(0,0,0,0)";
-          tmpCtx.fillStyle = val;
-          tmpCtx.fillRect(0, 0, 1, 1);
-          const [r, g, b, a] = tmpCtx.getImageData(0, 0, 1, 1).data;
-          if (a === 0) return "transparent";
-          if (a === 255) return `rgb(${r}, ${g}, ${b})`;
-          return `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
-        } catch {
-          return "#000000";
-        }
-      };
-
-      // Snapshot computed styles from original DOM before cloning
-      const origNodes = [targetEl, ...targetEl.querySelectorAll("*")];
-      const styleSnapshots = origNodes.map((node) => {
-        const cs = window.getComputedStyle(node);
-        return {
-          display: cs.display,
-          position: cs.position,
-          flexDirection: cs.flexDirection,
-          justifyContent: cs.justifyContent,
-          alignItems: cs.alignItems,
-          gridTemplateColumns: cs.gridTemplateColumns,
-          gap: cs.gap,
-          width: node.tagName === "TABLE" || node === targetEl ? cs.width : "",
-          paddingTop: cs.paddingTop,
-          paddingRight: cs.paddingRight,
-          paddingBottom: cs.paddingBottom,
-          paddingLeft: cs.paddingLeft,
-          marginTop: cs.marginTop,
-          marginRight: cs.marginRight,
-          marginBottom: cs.marginBottom,
-          marginLeft: cs.marginLeft,
-          borderTopWidth: cs.borderTopWidth,
-          borderTopStyle: cs.borderTopStyle,
-          borderTopColor: toSafeColor(cs.borderTopColor),
-          borderRightWidth: cs.borderRightWidth,
-          borderRightStyle: cs.borderRightStyle,
-          borderRightColor: toSafeColor(cs.borderRightColor),
-          borderBottomWidth: cs.borderBottomWidth,
-          borderBottomStyle: cs.borderBottomStyle,
-          borderBottomColor: toSafeColor(cs.borderBottomColor),
-          borderLeftWidth: cs.borderLeftWidth,
-          borderLeftStyle: cs.borderLeftStyle,
-          borderLeftColor: toSafeColor(cs.borderLeftColor),
-          borderRadius: cs.borderRadius,
-          borderCollapse: cs.borderCollapse,
-          fontFamily: cs.fontFamily,
-          fontSize: cs.fontSize,
-          fontWeight: cs.fontWeight,
-          lineHeight: cs.lineHeight,
-          letterSpacing: cs.letterSpacing,
-          textAlign: cs.textAlign,
-          textTransform: cs.textTransform,
-          verticalAlign: cs.verticalAlign,
-          color: toSafeColor(cs.color),
-          backgroundColor: toSafeColor(cs.backgroundColor),
-          boxSizing: cs.boxSizing,
-          height: (node.tagName === "IMG" || node.tagName === "TR") ? cs.height : "",
-        };
-      });
-
-      const markerAttr = "data-pdf-capture-root";
-      targetEl.setAttribute(markerAttr, "true");
-
-      const canvas = await html2canvas(targetEl, {
-        scale: 2,
-        backgroundColor: "#ffffff",
-        useCORS: true,
-        logging: false,
-        onclone: (clonedDoc) => {
-          // Remove Tailwind v4 stylesheets containing lab()/oklch() so html2canvas doesn't crash
-          clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach((s) => s.remove());
-          // Sanitize any inline style attributes anywhere in clonedDoc (html, body, modals, etc.)
-          clonedDoc.querySelectorAll("*").forEach((el) => {
-            const rawStyle = el.getAttribute && el.getAttribute("style");
-            if (rawStyle && (rawStyle.includes("lab(") || rawStyle.includes("oklch(") || rawStyle.includes("oklab(") || rawStyle.includes("color("))) {
-              const cleaned = rawStyle.replace(/(?:ok)?lab\([^)]*\)|oklch\([^)]*\)|color\([^)]*\)/gi, "#000000");
-              el.setAttribute("style", cleaned);
-            }
-          });
-          const clonedRoot = clonedDoc.querySelector(`[${markerAttr}="true"]`);
-          if (!clonedRoot) return;
-          const clonedNodes = [clonedRoot, ...clonedRoot.querySelectorAll("*")];
-          clonedNodes.forEach((cn, idx) => {
-            const snap = styleSnapshots[idx];
-            if (!snap || !cn.style) return;
-            Object.entries(snap).forEach(([k, v]) => {
-              if (v !== "" && v !== undefined && v !== null) {
-                cn.style[k] = v;
-              }
-            });
-            cn.style.boxShadow = "none";
-            cn.style.textShadow = "none";
-            cn.style.backgroundImage = "none";
-            cn.style.outlineColor = "transparent";
-            if (cn.tagName !== "IMG") {
-              cn.style.overflow = "visible";
-            }
-          });
-          clonedRoot.style.boxShadow = "none";
-          clonedRoot.style.backgroundColor = "#ffffff";
-        },
-      });
-
-      targetEl.removeAttribute(markerAttr);
-
-      const imgData = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a5" });
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-      const margin = 6;
-      const maxW = pageW - margin * 2;
-      const maxH = pageH - margin * 2;
-      const props = pdf.getImageProperties(imgData);
-      let w = maxW;
-      let h = (props.height * w) / props.width;
-      if (h > maxH) {
-        h = maxH;
-        w = (props.width * h) / props.height;
-      }
-      pdf.addImage(imgData, "PNG", (pageW - w) / 2, margin, w, h);
-
-      const pdfBlob = pdf.output("blob");
+      const pdfBlob = await generateA5PdfBlob(els, { useRicohA4Mode: false });
       const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
       const pdfFile = new File([pdfBlob], safeName, { type: "application/pdf" });
 
@@ -762,7 +630,14 @@ export default function Home() {
           text: messageText,
         });
       } else {
-        pdf.save(safeName);
+        const blobUrl = URL.createObjectURL(pdfBlob);
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = safeName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
         setRemotePrintToast("📄 PDF ડાઉનલોડ થઈ ગઈ છે — WhatsApp માં શેર કરો!");
         setTimeout(() => setRemotePrintToast(""), 4000);
         const cleanPhone = mobileNumber ? mobileNumber.replace(/\D/g, "") : "";
@@ -772,7 +647,6 @@ export default function Home() {
         window.location.href = waUrl;
       }
     } catch (err) {
-      targetEl.removeAttribute("data-pdf-capture-root");
       if (err?.name !== "AbortError") {
         console.error("PDF Share error:", err);
         alert("PDF શેર કરવામાં એરર: " + (err.message || "કૃપા કરીને ફરી પ્રયાસ કરો."));
@@ -868,7 +742,7 @@ export default function Home() {
             setShowPaymentReceiptModal(false);
             setLastSavedData(job.payload);
             setShowInvoiceModal(true);
-            setTimeout(() => handlePrintVoucher(), 650);
+            setTimeout(() => handlePrintVoucherRef.current?.(), 650);
           }
         }
       } catch (e) {
@@ -915,7 +789,8 @@ export default function Home() {
     if (savedSettings) {
       const parsed = JSON.parse(savedSettings);
       if (parsed.start && !parsed.apmcStart) {
-        setVoucherSettings({
+        setVoucherSettings(prev => ({
+          ...prev,
           apmcStart: parsed.start,
           apmcEnd: parsed.end,
           apmcCurrent: parsed.current,
@@ -923,10 +798,15 @@ export default function Home() {
           directEnd: 29999,
           directCurrent: 20001,
           bankName: parsed.bankName || "SBI",
-          firmName: parsed.firmName || "DARSHAN SEEDS INDUSTRIES"
-        });
+          firmName: parsed.firmName || "DARSHAN SEEDS INDUSTRIES",
+          ricohA4DriverA5Mode: parsed.ricohA4DriverA5Mode !== undefined ? parsed.ricohA4DriverA5Mode : true
+        }));
       } else {
-        setVoucherSettings(parsed);
+        setVoucherSettings(prev => ({
+          ...prev,
+          ...parsed,
+          ricohA4DriverA5Mode: parsed.ricohA4DriverA5Mode !== undefined ? parsed.ricohA4DriverA5Mode : true
+        }));
       }
     }
 
@@ -938,8 +818,13 @@ export default function Home() {
           if (data.isNeon) setDbSource("neon");
           if (data.settings) {
             if (data.settings.voucherSettings) {
-              setVoucherSettings(prev => ({ ...prev, ...data.settings.voucherSettings }));
-              localStorage.setItem("voucherSettings", JSON.stringify(data.settings.voucherSettings));
+              const vs = data.settings.voucherSettings;
+              const merged = {
+                ...vs,
+                ricohA4DriverA5Mode: vs.ricohA4DriverA5Mode !== undefined ? vs.ricohA4DriverA5Mode : true
+              };
+              setVoucherSettings(prev => ({ ...prev, ...merged }));
+              localStorage.setItem("voucherSettings", JSON.stringify(merged));
             }
             if (data.settings.chequeSettings) {
               setChequeSettings(data.settings.chequeSettings);
@@ -4538,6 +4423,51 @@ export default function Home() {
 })())}
             </div>
             <div className="hide-on-print" style={{ maxWidth: "440px", margin: "0 auto", marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem", borderTop: "2px dashed #cbd5e1", paddingTop: "0.8rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 10px", fontSize: "0.78rem" }}>
+                <span style={{ fontWeight: "700", color: "#334155" }}>🖨️ પ્રિન્ટર પેજ મોડ:</span>
+                <div style={{ display: "flex", gap: "4px" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = { ...voucherSettings, ricohA4DriverA5Mode: true };
+                      setVoucherSettings(updated);
+                      localStorage.setItem("voucherSettings", JSON.stringify(updated));
+                      fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voucherSettings: updated }) }).catch(() => {});
+                    }}
+                    style={{
+                      padding: "3px 8px",
+                      borderRadius: "5px",
+                      fontWeight: "700",
+                      cursor: "pointer",
+                      border: voucherSettings.ricohA4DriverA5Mode ? "1.5px solid #1d4ed8" : "1px solid #cbd5e1",
+                      background: voucherSettings.ricohA4DriverA5Mode ? "#1d4ed8" : "#fff",
+                      color: voucherSettings.ricohA4DriverA5Mode ? "#fff" : "#475569"
+                    }}
+                  >
+                    A4 ડ્રાઈવર (A5 ટ્રે)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = { ...voucherSettings, ricohA4DriverA5Mode: false };
+                      setVoucherSettings(updated);
+                      localStorage.setItem("voucherSettings", JSON.stringify(updated));
+                      fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voucherSettings: updated }) }).catch(() => {});
+                    }}
+                    style={{
+                      padding: "3px 8px",
+                      borderRadius: "5px",
+                      fontWeight: "700",
+                      cursor: "pointer",
+                      border: !voucherSettings.ricohA4DriverA5Mode ? "1.5px solid var(--primary)" : "1px solid #cbd5e1",
+                      background: !voucherSettings.ricohA4DriverA5Mode ? "var(--primary)" : "#fff",
+                      color: !voucherSettings.ricohA4DriverA5Mode ? "#fff" : "#475569"
+                    }}
+                  >
+                    સીધું A5
+                  </button>
+                </div>
+              </div>
               <div style={{ display: "flex", gap: "1rem" }}>
               <button
                 type="button"
