@@ -4043,21 +4043,21 @@ export default function Home() {
             <div className="w-full print-area block" style={{ padding: "0.5rem", width: "100%", display: "flex", justifyContent: "center", marginBottom: "0" }}>
               <div className="w-full max-w-[13.2cm] mx-auto bg-white text-black border border-gray-300 shadow-md p-4 rounded-lg print:border-[1.5px] print:border-black print:shadow-none print:p-2 print:rounded-none print-font print-direct-container" style={{ fontFamily: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif', width: "100%", maxWidth: "13.2cm", minHeight: "18.8cm", display: "flex", flexDirection: "column", justifyContent: "space-between", boxSizing: 'border-box' }}>
                 <div>
-                  <header className="flex items-start justify-between border-b-2 border-black pb-3">
+                  <header className="flex items-start justify-between border-b-2 border-black" style={{ paddingBottom: '14px', marginBottom: '10px' }}>
                     <div>
                       <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight mb-0.5" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>{voucherSettings.firmName || "Darshan seeds industries"}</h1>
                       <p className="text-xs text-neutral-700">{voucherSettings.firmAddress || "40+41, GIDC, Ganeshpur , Modasa, Arvalli"}</p>
                       <p className="text-xs text-neutral-700 font-semibold">Ph: {voucherSettings.mobileNumber || "9426846985"}</p>
                     </div>
-                    <div className="text-right text-xs pb-1">
+                    <div className="text-right text-xs" style={{ paddingBottom: '8px', lineHeight: '1.35' }}>
                       <div className="text-[10px] uppercase tracking-widest text-neutral-500 font-bold">Voucher</div>
                       <div className="text-lg font-black text-black">#{(lastSavedData.voucherId && lastSavedData.voucherId !== 'NaN') ? lastSavedData.voucherId : (lastSavedData.dailyPurchaseId ? lastSavedData.dailyPurchaseId.split('-').pop() : '1')}</div>
                       <div className="mt-0.5 text-[10px] uppercase tracking-widest text-neutral-500 font-bold">Date</div>
-                      <div className="font-bold text-sm text-black">{lastSavedData.date ? lastSavedData.date.split('-').reverse().join(' / ') : '    /    /૨૦૨'}</div>
+                      <div className="font-bold text-sm text-black" style={{ paddingBottom: '4px' }}>{lastSavedData.date ? lastSavedData.date.split('-').reverse().join(' / ') : '    /    /૨૦૨'}</div>
                     </div>
                   </header>
 
-                  <div className="mt-2.5 inline-block rounded border border-black px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-neutral-100 leading-normal" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif', marginBottom: '10px' }}>
+                  <div className="inline-block rounded border border-black text-[11px] font-bold uppercase tracking-wider bg-neutral-100" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif', marginTop: '2px', marginBottom: '12px', paddingTop: '2px', paddingBottom: '7px', paddingLeft: '10px', paddingRight: '10px', lineHeight: '1.25' }}>
                     Direct Purchase / સીધી ખરીદી
                   </div>
 
@@ -4073,15 +4073,15 @@ export default function Home() {
                   </section>
 
                   <section style={{ marginTop: '14px' }}>
-                    <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-neutral-700 leading-normal" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>Items / વિગત</h2>
+                    <h2 className="text-xs font-bold uppercase tracking-widest text-neutral-700 leading-normal" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif', marginBottom: '10px', paddingBottom: '4px' }}>Items / વિગત</h2>
                     <table className="w-full border-collapse text-sm">
                       <thead>
                         <tr className="border-y-2 border-black bg-neutral-100 text-xs uppercase font-bold">
-                          <th className="px-2 text-center w-8" style={{ paddingTop: '6px', paddingBottom: '6px' }}>#</th>
-                          <th className="px-2 text-left" style={{ paddingTop: '6px', paddingBottom: '6px' }}>Variety</th>
-                          <th className="px-2 text-right" style={{ paddingTop: '6px', paddingBottom: '6px' }}>Net Wt. (kg)</th>
-                          <th className="px-2 text-right" style={{ paddingTop: '6px', paddingBottom: '6px' }}>Rate (₹)</th>
-                          <th className="px-2 text-right" style={{ paddingTop: '6px', paddingBottom: '6px' }}>Amount (₹)</th>
+                          <th className="px-2 text-center w-8" style={{ paddingTop: '4px', paddingBottom: '9px' }}>#</th>
+                          <th className="px-2 text-left" style={{ paddingTop: '4px', paddingBottom: '9px' }}>Variety</th>
+                          <th className="px-2 text-right" style={{ paddingTop: '4px', paddingBottom: '9px' }}>Net Wt. (kg)</th>
+                          <th className="px-2 text-right" style={{ paddingTop: '4px', paddingBottom: '9px' }}>Rate (₹)</th>
+                          <th className="px-2 text-right" style={{ paddingTop: '4px', paddingBottom: '9px' }}>Amount (₹)</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -4213,7 +4213,7 @@ export default function Home() {
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px", color: "#000", minHeight: "44px" }}>
                     <div style={{ display: "flex", alignItems: "center" }}>
                       <span style={{ fontSize: "14pt", fontWeight: "bold", marginRight: "6px" }} className="print-dark">NO.</span>
-                      <div style={{ border: "2px solid #000", padding: "2px 14px", borderRadius: "8px" }}>
+                      <div style={{ border: "2px solid #000", padding: "1px 14px 6px 14px", borderRadius: "8px" }}>
                         <span style={{ fontSize: "16pt", fontWeight: "bold" }} className="print-dark">{(lastSavedData.voucherId && lastSavedData.voucherId !== 'NaN') ? lastSavedData.voucherId : (lastSavedData.dailyPurchaseId ? lastSavedData.dailyPurchaseId.split('-').pop() : '1')}</span>
                       </div>
                     </div>
@@ -4331,10 +4331,10 @@ export default function Home() {
                   {/* Summary rows */}
                   <tr style={{ height: "18pt" }}>
                     <td colSpan="4" rowSpan={lastSavedData.purchaseType === 'Direct' ? 3 : 5} style={{ border: "1px solid #000", borderRight: "none", verticalAlign: "top", padding: "0px", position: "relative" }}>
-                      <div style={{ height: "18pt", display: "flex", alignItems: "center", borderBottom: "1px solid #000", padding: "0 2px", fontSize: "9pt", fontWeight: "bold", boxSizing: "border-box", position: "relative", zIndex: 2, backgroundColor: "#fff" }}>
+                      <div style={{ height: "20pt", display: "flex", alignItems: "center", borderBottom: "1px solid #000", padding: "0 2px 3px 2px", fontSize: "9pt", fontWeight: "bold", boxSizing: "border-box", position: "relative", zIndex: 2, backgroundColor: "#fff" }}>
                         રોકડ: ₹{Math.floor(Number(lastSavedData.cashAmount) || 0)} &nbsp;|&nbsp; ચેક: ₹{Math.floor(Number(lastSavedData.chequeAmount) || 0)}
                       </div>
-                      <div style={{ height: "18pt", display: "flex", alignItems: "center", borderBottom: "1px solid #000", padding: "0 2px", fontWeight: "bold", boxSizing: "border-box", position: "relative", zIndex: 2 }}>
+                      <div style={{ height: "20pt", display: "flex", alignItems: "center", borderBottom: "1px solid #000", padding: "0 2px 3px 2px", fontWeight: "bold", boxSizing: "border-box", position: "relative", zIndex: 2 }}>
                         GSTIN,
                       </div>
                       
