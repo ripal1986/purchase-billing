@@ -4423,51 +4423,6 @@ export default function Home() {
 })())}
             </div>
             <div className="hide-on-print" style={{ maxWidth: "440px", margin: "0 auto", marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem", borderTop: "2px dashed #cbd5e1", paddingTop: "0.8rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 10px", fontSize: "0.78rem" }}>
-                <span style={{ fontWeight: "700", color: "#334155" }}>🖨️ પ્રિન્ટર પેજ મોડ:</span>
-                <div style={{ display: "flex", gap: "4px" }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const updated = { ...voucherSettings, ricohA4DriverA5Mode: true };
-                      setVoucherSettings(updated);
-                      localStorage.setItem("voucherSettings", JSON.stringify(updated));
-                      fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voucherSettings: updated }) }).catch(() => {});
-                    }}
-                    style={{
-                      padding: "3px 8px",
-                      borderRadius: "5px",
-                      fontWeight: "700",
-                      cursor: "pointer",
-                      border: voucherSettings.ricohA4DriverA5Mode ? "1.5px solid #1d4ed8" : "1px solid #cbd5e1",
-                      background: voucherSettings.ricohA4DriverA5Mode ? "#1d4ed8" : "#fff",
-                      color: voucherSettings.ricohA4DriverA5Mode ? "#fff" : "#475569"
-                    }}
-                  >
-                    A4 ડ્રાઈવર (A5 ટ્રે)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const updated = { ...voucherSettings, ricohA4DriverA5Mode: false };
-                      setVoucherSettings(updated);
-                      localStorage.setItem("voucherSettings", JSON.stringify(updated));
-                      fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voucherSettings: updated }) }).catch(() => {});
-                    }}
-                    style={{
-                      padding: "3px 8px",
-                      borderRadius: "5px",
-                      fontWeight: "700",
-                      cursor: "pointer",
-                      border: !voucherSettings.ricohA4DriverA5Mode ? "1.5px solid var(--primary)" : "1px solid #cbd5e1",
-                      background: !voucherSettings.ricohA4DriverA5Mode ? "var(--primary)" : "#fff",
-                      color: !voucherSettings.ricohA4DriverA5Mode ? "#fff" : "#475569"
-                    }}
-                  >
-                    સીધું A5
-                  </button>
-                </div>
-              </div>
               <div style={{ display: "flex", gap: "1rem" }}>
               <button
                 type="button"
