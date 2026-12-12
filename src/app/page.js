@@ -120,7 +120,7 @@ export default function Home() {
     directCurrent: 20001,
     bankName: "ICICI Bank",
     firmName: "DARSHAN SEEDS INDUSTRIES",
-    ricohA4DriverA5Mode: true,
+    ricohA4DriverA5Mode: false,
   });
 
   // Entry Form State
@@ -347,9 +347,9 @@ export default function Home() {
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: pdfFormat });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 6;
-    const maxW = 136;
-    const maxH = 196;
+    const margin = 5;
+    const maxW = useRicohA4Mode ? 136 : (pageW - margin * 2);
+    const maxH = useRicohA4Mode ? 196 : (pageH - margin * 2);
 
     for (let i = 0; i < elements.length; i++) {
       const targetEl = elements[i];
@@ -4158,13 +4158,13 @@ export default function Home() {
             <div className="w-full print-area block" style={{ padding: "0.5rem", width: "100%", display: "flex", justifyContent: "center", marginBottom: "0" }}>
               <div className="w-full max-w-[13.2cm] mx-auto bg-white text-black border border-gray-300 shadow-md p-4 rounded-lg print:border-[1.5px] print:border-black print:shadow-none print:p-2 print:rounded-none print-font print-direct-container" style={{ fontFamily: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif', width: "100%", maxWidth: "13.2cm", minHeight: "18.8cm", display: "flex", flexDirection: "column", justifyContent: "space-between", boxSizing: 'border-box' }}>
                 <div>
-                  <header className="flex items-start justify-between border-b-2 border-black pb-2">
+                  <header className="flex items-start justify-between border-b-2 border-black pb-3">
                     <div>
                       <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight mb-0.5" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>{voucherSettings.firmName || "Darshan seeds industries"}</h1>
                       <p className="text-xs text-neutral-700">{voucherSettings.firmAddress || "40+41, GIDC, Ganeshpur , Modasa, Arvalli"}</p>
                       <p className="text-xs text-neutral-700 font-semibold">Ph: {voucherSettings.mobileNumber || "9426846985"}</p>
                     </div>
-                    <div className="text-right text-xs">
+                    <div className="text-right text-xs pb-1">
                       <div className="text-[10px] uppercase tracking-widest text-neutral-500 font-bold">Voucher</div>
                       <div className="text-lg font-black text-black">#{(lastSavedData.voucherId && lastSavedData.voucherId !== 'NaN') ? lastSavedData.voucherId : (lastSavedData.dailyPurchaseId ? lastSavedData.dailyPurchaseId.split('-').pop() : '1')}</div>
                       <div className="mt-0.5 text-[10px] uppercase tracking-widest text-neutral-500 font-bold">Date</div>
@@ -4172,7 +4172,7 @@ export default function Home() {
                     </div>
                   </header>
 
-                  <div className="mt-2 inline-block rounded border border-black px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-neutral-100" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif', marginBottom: '8px' }}>
+                  <div className="mt-2.5 inline-block rounded border border-black px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-neutral-100 leading-normal" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif', marginBottom: '10px' }}>
                     Direct Purchase / સીધી ખરીદી
                   </div>
 
@@ -4187,8 +4187,8 @@ export default function Home() {
                     </div>
                   </section>
 
-                  <section style={{ marginTop: '12px' }}>
-                    <h2 className="mb-1 text-[11px] font-bold uppercase tracking-widest text-neutral-700" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>Items / વિગત</h2>
+                  <section style={{ marginTop: '14px' }}>
+                    <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-neutral-700 leading-normal" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>Items / વિગત</h2>
                     <table className="w-full border-collapse text-sm">
                       <thead>
                         <tr className="border-y-2 border-black bg-neutral-100 text-xs uppercase font-bold">
@@ -4275,9 +4275,9 @@ export default function Home() {
                   </section>
                 </div>
 
-                <footer className="grid grid-cols-2 gap-8 text-xs pb-1 pt-4" style={{ marginTop: '12px' }}>
-                  <div className="border-t border-black pt-1.5 text-center text-neutral-800 font-bold">Farmer's Signature<br/>(વેચનારની સહી)</div>
-                  <div className="border-t border-black pt-1.5 text-center text-neutral-800 font-bold">For {voucherSettings.firmName || "Darshan seeds industries"}<br/>(ખરીદનારની સહી)</div>
+                <footer className="grid grid-cols-2 gap-8 text-xs pb-2 pt-4 leading-relaxed" style={{ marginTop: '12px' }}>
+                  <div className="border-t border-black pt-2 text-center text-neutral-800 font-bold leading-relaxed">Farmer's Signature<br/>(વેચનારની સહી)</div>
+                  <div className="border-t border-black pt-2 text-center text-neutral-800 font-bold leading-relaxed">For {voucherSettings.firmName || "Darshan seeds industries"}<br/>(ખરીદનારની સહી)</div>
                 </footer>
               </div>
             </div>
