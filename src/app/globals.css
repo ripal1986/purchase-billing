@@ -218,13 +218,13 @@ input[type="number"] {
   }
 
   .print-direct-container {
-    width: 100% !important;
-    max-width: 100% !important;
+    width: 124mm !important;
+    max-width: 124mm !important;
     min-width: 0 !important;
     min-height: 0 !important;
     height: auto !important;
     margin: 0 !important;
-    padding: 3.5mm 3mm !important;
+    padding: 3mm 3mm !important;
     box-sizing: border-box !important;
     border: 1.5px solid #000 !important;
     border-radius: 4px !important;
@@ -237,8 +237,8 @@ input[type="number"] {
   }
 
   .print-apmc-container {
-    width: 100% !important;
-    max-width: 100% !important;
+    width: 124mm !important;
+    max-width: 124mm !important;
     min-width: 0 !important;
     min-height: 0 !important;
     height: auto !important;

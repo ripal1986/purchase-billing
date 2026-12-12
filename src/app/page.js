@@ -345,7 +345,7 @@ export default function Home() {
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a5" });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 6;
+    const margin = 8;
     const maxW = pageW - margin * 2;
     const maxH = pageH - margin * 2;
 
@@ -858,7 +858,7 @@ export default function Home() {
             setShowPaymentReceiptModal(false);
             setLastSavedData(job.payload);
             setShowInvoiceModal(true);
-            setTimeout(() => window.print(), 450);
+            setTimeout(() => handlePrintVoucher(), 650);
           }
         }
       } catch (e) {
