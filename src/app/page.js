@@ -84,6 +84,8 @@ const escapeXml = (unsafe) => {
     .replace(/'/g, '&apos;');
 };
 
+const calcItemAmount = (effWeightKg, ratePer20Kg) => Math.floor((((Number(effWeightKg) || 0) * (Number(ratePer20Kg) || 0)) / 20.0) + 1e-9);
+
 export default function Home() {
   const [role, setRole] = useState(null); // 'helper' or 'admin'
   const [loginUsername, setLoginUsername] = useState("");
@@ -939,7 +941,7 @@ export default function Home() {
     const ded = parseFloat(item.deductionGrams) || 0;
     const itemEff = Math.floor(Math.max(0, nw - ((nw / 35.0) * (ded / 1000))));
     const pr = parseFloat(item.purchaseRate) || 0;
-    return sum + Math.round((itemEff / 20.0) * pr);
+    return sum + calcItemAmount(itemEff, pr);
   }, 0) || 0;
 
   const purchaseRate = finalWeight > 0 ? (finalAmount / (finalWeight / 20.0)).toFixed(2) : 0; // Average rate
@@ -1410,7 +1412,7 @@ export default function Home() {
           const wKg = Math.floor(deductionGrams > 0 ? (rawWt - ((rawWt / 35.0) * (deductionGrams / 1000))) : rawWt);
           const itemQty = wKg;
           const rate20kg = Number(it.purchaseRate) || 0;
-          const itemAmt = Math.round((wKg / 20.0) * rate20kg);
+          const itemAmt = calcItemAmount(wKg, rate20kg);
           const rate = rate20kg > 0 ? (rate20kg / 20).toFixed(2) : (itemQty > 0 ? (itemAmt / itemQty).toFixed(2) : "0.00");
           const itemName = "Magfali";
 
@@ -1699,7 +1701,7 @@ export default function Home() {
                 const r = parseFloat(item.purchaseRate) || 0;
                 const totalDed = (w / 35) * (d / 1000);
                 const finalW = Math.floor(Math.max(0, w - totalDed));
-                const amount = (finalW / 20) * r;
+                const amount = calcItemAmount(finalW, r);
                 
                 return (
                   <div key={index} className="item-row-premium">
@@ -1714,7 +1716,7 @@ export default function Home() {
                     <input type="number" name="deductionGrams" value={item.deductionGrams} onChange={(e) => handleItemChange(index, e)} required placeholder="કપાત (ગ્રામ)" />
                     <input type="number" name="purchaseRate" value={item.purchaseRate} onChange={(e) => handleItemChange(index, e)} required placeholder="Rate (₹/20kg)" />
                     <div className="amount-col">
-                      <div>₹{Math.round(amount).toLocaleString('en-IN')}</div>
+                      <div>₹{amount.toLocaleString('en-IN')}</div>
                       {finalW > 0 && d > 0 && (
                         <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: "normal" }}>
                           ({finalW} kg અસરકારક)
@@ -4108,7 +4110,7 @@ export default function Home() {
                             const deductionGrams = Number(it.deductionGrams) || 0;
                             const rawWt = Number(it.netWeight) || 0;
                             const wKg = Math.floor(rawWt - ((rawWt / 35.0) * (deductionGrams / 1000)));
-                            const amt = Math.round((wKg / 20.0) * Number(it.purchaseRate));
+                            const amt = calcItemAmount(wKg, it.purchaseRate);
 
                             return (
                               <tr key={idx} style={{ height: "21pt" }}>
@@ -4294,7 +4296,7 @@ export default function Home() {
                       const deduction = Number(it.deductionGrams) || 0;
                       const rawWt = Number(it.netWeight) || 0;
                       const itWeight = Math.floor(rawWt - ((rawWt / 35.0) * (deduction / 1000)));
-                      const itAmount = Math.round((itWeight / 20.0) * Number(it.purchaseRate));
+                      const itAmount = calcItemAmount(itWeight, it.purchaseRate);
 
                       const wKg = Math.floor(itWeight);
                       const kvi = Math.floor(wKg / 100);
