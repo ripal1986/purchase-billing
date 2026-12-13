@@ -123,7 +123,7 @@ export default function Home() {
     directCurrent: 20001,
     bankName: "ICICI Bank",
     firmName: "DARSHAN SEEDS INDUSTRIES",
-    ricohA4DriverA5Mode: false,
+    ricohA4DriverA5Mode: true,
   });
 
   // Entry Form State
@@ -802,13 +802,13 @@ export default function Home() {
           directCurrent: 20001,
           bankName: parsed.bankName || "SBI",
           firmName: parsed.firmName || "DARSHAN SEEDS INDUSTRIES",
-          ricohA4DriverA5Mode: !!parsed.ricohA4DriverA5Mode
+          ricohA4DriverA5Mode: parsed.ricohA4DriverA5Mode !== undefined ? parsed.ricohA4DriverA5Mode : true
         }));
       } else {
         setVoucherSettings(prev => ({
           ...prev,
           ...parsed,
-          ricohA4DriverA5Mode: !!parsed.ricohA4DriverA5Mode
+          ricohA4DriverA5Mode: parsed.ricohA4DriverA5Mode !== undefined ? parsed.ricohA4DriverA5Mode : true
         }));
       }
     }
@@ -824,7 +824,7 @@ export default function Home() {
               const vs = data.settings.voucherSettings;
               const merged = {
                 ...vs,
-                ricohA4DriverA5Mode: !!vs.ricohA4DriverA5Mode
+                ricohA4DriverA5Mode: vs.ricohA4DriverA5Mode !== undefined ? vs.ricohA4DriverA5Mode : true
               };
               setVoucherSettings(prev => ({ ...prev, ...merged }));
               localStorage.setItem("voucherSettings", JSON.stringify(merged));
